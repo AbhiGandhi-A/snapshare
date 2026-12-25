@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "SnapShare",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Capture, crop, and annotate part of your current tab, then copy or download the image.",
   "minimum_chrome_version": "96",
-  "permissions": ["activeTab", "scripting", "clipboardWrite"],
+  "permissions": ["activeTab", "scripting", "clipboardWrite", "storage"],
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -18,6 +18,10 @@
       "48": "icons/icon48.png"
     }
   },
-  "host_permissions": [],
+  "host_permissions": [
+    "https://api.imgbb.com/*",
+    "https://api.cloudinary.com/*"
+  ],
+  "options_page": "options.html",
   "web_accessible_resources": [{ "resources": ["content.css"], "matches": ["http://*/*", "https://*/*"] }]
 }
