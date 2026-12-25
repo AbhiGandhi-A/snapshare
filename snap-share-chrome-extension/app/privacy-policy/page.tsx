@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
   title: 'Privacy Policy — SnapShare',
-  description: 'Learn how the SnapShare Chrome extension handles screenshots, permissions, and optional image sharing.',
+  description: 'Learn how the SnapShare Chrome extension handles screenshots, permissions, and image sharing.',
 }
 
 const sections = [
@@ -23,14 +23,14 @@ const sections = [
   {
     title: 'Optional image sharing',
     paragraphs: [
-      'The Share feature can upload a screenshot to ImgBB or Cloudinary when an upload provider has been configured in the extension. Sharing is initiated only when you choose Share. The current downloadable package has no provider configured by default, so Share is unavailable until the publisher configures one.',
-      'If sharing is enabled, the selected image is sent to the configured provider. Images may contain information visible in the captured page. The provider handles the uploaded image under its own privacy policy, terms, and retention practices; SnapShare does not control those practices.',
+      'When you choose Share, SnapShare sends the selected PNG to SnapShare’s Vercel Blob storage service and returns a public link. Anyone with that link can view the image. Screenshots may contain information visible in the captured page, so review the selected area before sharing.',
+      'Uploaded images are stored in SnapShare’s Vercel Blob store and remain available until removed by the service operator. The upload is limited to 4 MB. Do not share sensitive information.',
     ],
   },
   {
     title: 'Permissions',
     paragraphs: [
-      'SnapShare uses activeTab and scripting to capture the visible active tab and show the selection and annotation interface after you click the extension. It uses clipboardWrite only when you choose Copy. The current version does not request the storage permission.',
+      'SnapShare uses activeTab and scripting to capture the visible active tab and show the selection and annotation interface after you click the extension. It uses clipboardWrite only when you choose Copy. The extension contacts the SnapShare upload service only when you choose Share.',
     ],
   },
   {

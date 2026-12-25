@@ -1,44 +1,35 @@
-async function getProviderConfig() {
-  if (!chrome?.storage?.sync) return {};
-  return chrome.storage.sync.get({
-    uploadProvider: '',
-    imgbbApiKey: '',
-    cloudinaryCloudName: '',
-    cloudinaryUploadPreset: '',
-  });
-}
+const UPLOAD_ENDPOINT = 'https://snapshare-git-main-abhigandhi408-6415s-projects.vercel.app/api/upload';
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 async function uploadImage(dataUrl) {
-  const blob = await (await fetch(dataUrl)).blob();
-  const config = await getProviderConfig();
+  const match = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  if (!match) {
+    throw new Error('SnapShare could not prepare the PNG screenshot for upload.');
+  }
 
-  if (config.uploadProvider === 'imgbb' || (!config.uploadProvider && config.imgbbApiKey.trim())) {
-    if (!config.imgbbApiKey.trim()) {
-      throw new Error('Add an ImgBB API key in SnapShare options before sharing.');
-    }
-    const form = new FormData();
-    form.append('image', blob, 'snapshare.png');
-    const response = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(config.imgbbApiKey.trim())}`, { method: 'POST', body: form });
-    if (!response.ok) throw new Error(`ImgBB upload failed (${response.status})`);
-    const result = await response.json();
-    if (!result?.success || !result?.data?.url) throw new Error('ImgBB did not return an image URL');
-    return { url: result.data.url, provider: 'imgbb' };
+  const binary = atob(match[1]);
+  if (binary.length > MAX_IMAGE_BYTES) {
+    throw new Error('This screenshot is larger than the 4 MB sharing limit.');
   }
-  if (
-    config.uploadProvider === 'cloudinary'
-    || (!config.uploadProvider && config.cloudinaryCloudName.trim() && config.cloudinaryUploadPreset.trim())
-  ) {
-    if (!config.cloudinaryCloudName.trim() || !config.cloudinaryUploadPreset.trim()) {
-      throw new Error('Add the Cloudinary cloud name and upload preset in SnapShare options before sharing.');
-    }
-    const form = new FormData();
-    form.append('file', blob, 'snapshare.png');
-    form.append('upload_preset', config.cloudinaryUploadPreset.trim());
-    const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(config.cloudinaryCloudName.trim())}/image/upload`, { method: 'POST', body: form });
-    if (!response.ok) throw new Error(`Cloudinary upload failed (${response.status})`);
-    const result = await response.json();
-    if (!result?.secure_url) throw new Error('Cloudinary did not return an image URL');
-    return { url: result.secure_url, provider: 'cloudinary' };
+
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
   }
-  throw new Error('Configure ImgBB or Cloudinary in upload-handler.js before sharing.');
+
+  const response = await fetch(UPLOAD_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'image/png' },
+    body: new Blob([bytes], { type: 'image/png' }),
+  });
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(result?.error || `Screenshot upload failed (${response.status}).`);
+  }
+  if (typeof result?.url !== 'string' || !result.url.startsWith('https://')) {
+    throw new Error('The upload service did not return a valid share link.');
+  }
+
+  return { url: result.url };
 }

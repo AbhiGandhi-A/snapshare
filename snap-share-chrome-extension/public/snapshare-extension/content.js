@@ -49,20 +49,11 @@
   const download = () => {const blob=output(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`snapshare-${new Date().toISOString().slice(0,10)}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('Screenshot downloaded')};
   const share = async () => {
     const blob=output();
-    try {
-      const file=new File([blob],'snapshare.png',{type:'image/png'});
-      if (navigator.share && (!navigator.canShare || navigator.canShare({files:[file]}))) {
-        await navigator.share({files:[file],title:'SnapShare capture'});
-        notify('Capture shared');
-        return;
-      }
-    } catch(error) {
-      if (error?.name==='AbortError') return;
-    }
     const dataUrl=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(blob)});
     chrome.runtime.sendMessage({type:'SNAPSHARE_UPLOAD',dataUrl},result=>{
-      if(chrome.runtime.lastError){notify('Could not share capture');return}
+      if(chrome.runtime.lastError){notify(chrome.runtime.lastError.message||'Could not share capture');return}
       if(result?.error){notify(result.error);return}
+      if(typeof result?.url!=='string'){notify('The upload service did not return a share link');return}
       showShare(result.url)
     });
   };

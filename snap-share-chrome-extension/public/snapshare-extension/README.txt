@@ -8,5 +8,4 @@ LOAD THE EXTENSION
 5. After replacing the extension files, open chrome://extensions/ and click Reload on SnapShare before testing. If capture fails, the page shows Chrome’s error and SnapShare marks its toolbar icon with an alert.
 
 REAL SHARE LINKS
-Right-click the SnapShare extension and choose Options, then configure ImgBB or Cloudinary.
-Share first uses the browser's native file-sharing dialog. It falls back to the configured upload provider for a public link. ImgBB and Cloudinary credentials are stored in Chrome sync storage, not in the source ZIP.
+Share uploads the selected PNG to the SnapShare Vercel Blob service and returns a public link that anyone with the link can open. Uploads are limited to 4 MB. A Vercel Blob store must be connected to the SnapShare Vercel project so BLOB_READ_WRITE_TOKEN is available to the deployment.
