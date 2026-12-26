@@ -29,11 +29,24 @@ test('posts PNG bytes to SnapShare and returns the Vercel Blob link', async () =
   assert.equal(result.url, 'https://store.public.blob.vercel-storage.com/captures/image.png')
   assert.equal(
     uploaded.url,
-    'https://snapshare-git-main-abhigandhi408-6415s-projects.vercel.app/api/upload',
+    'https://snapshare-rouge.vercel.app/api/upload',
   )
   assert.equal(uploaded.options.method, 'POST')
+  assert.equal(uploaded.options.redirect, 'error')
+  const manifest = JSON.parse(await readFile(
+    new URL('../public/snapshare-extension/manifest.json', import.meta.url), 'utf8',
+  ))
+  assert.ok(manifest.host_permissions.includes(new URL(uploaded.url).origin + '/*'))
   assert.equal(uploaded.options.headers['Content-Type'], 'image/png')
   assert.deepEqual(new Uint8Array(await uploaded.options.body.arrayBuffer()), image)
+})
+
+test('explains failed network requests', async () => {
+  const upload = vm.runInNewContext(source + '\nuploadImage', {
+    atob, Blob, Uint8Array,
+    fetch: async () => { throw new TypeError('Failed to fetch') },
+  })
+  await assert.rejects(upload('data:image/png;base64,AA=='), /Cannot reach SnapShare/)
 })
 
 test('rejects non-PNG and oversized screenshots before sending a request', async () => {

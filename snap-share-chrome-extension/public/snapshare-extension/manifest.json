@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SnapShare",
-  "version": "1.0.4",
+  "version": "1.0.7",
   "description": "Capture, crop, and annotate part of your current tab, then copy or download the image.",
   "minimum_chrome_version": "96",
   "permissions": ["activeTab", "scripting", "clipboardWrite"],
@@ -19,7 +19,7 @@
     }
   },
   "host_permissions": [
-    "https://snapshare-git-main-abhigandhi408-6415s-projects.vercel.app/*"
+    "https://snapshare-rouge.vercel.app/*"
   ],
   "web_accessible_resources": [{ "resources": ["content.css"], "matches": ["http://*/*", "https://*/*"] }]
 }

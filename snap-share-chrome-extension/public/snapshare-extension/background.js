@@ -2,6 +2,23 @@ importScripts('upload-handler.js');
 
 const DEFAULT_ACTION_TITLE = 'Capture with SnapShare';
 const isWebPage = (url) => /^https?:\/\//i.test(url || '');
+const isStore = (url) => /^https?:\/\/(?:chromewebstore\.google\.com(?:\/|$)|chrome\.google\.com\/webstore(?:[/?#]|$))/i.test(url);
+const editorUrl = chrome.runtime.getURL('editor.html');
+const pendingImages = new Map();
+
+async function openEditor(tab, image) {
+  // Keep pixels out of URLs and disk storage. Each editor claims its image once.
+  const url = editorUrl + '#' + crypto.randomUUID();
+  pendingImages.set(url, image);
+  const timeout = setTimeout(() => pendingImages.delete(url), 30000);
+  try {
+    await chrome.tabs.create({ windowId: tab.windowId, url });
+  } catch (error) {
+    clearTimeout(timeout);
+    pendingImages.delete(url);
+    throw error;
+  }
+}
 
 async function clearActionError(tabId) {
   await Promise.all([
@@ -19,7 +36,7 @@ async function markActionError(tabId, message) {
 }
 
 async function reportCaptureError(tab, message) {
-  if (isWebPage(tab.url || tab.pendingUrl)) {
+  if (isWebPage(tab.url || tab.pendingUrl) && !isStore(tab.url || tab.pendingUrl)) {
     try {
       await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
       await chrome.tabs.sendMessage(tab.id, { type: 'SNAPSHARE_ERROR', message });
@@ -45,9 +62,16 @@ chrome.action.onClicked.addListener(async (tab) => {
     if (typeof image !== 'string' || !image.startsWith('data:image/')) {
       throw new Error('Chrome returned no image data. Reload SnapShare and try again.');
     }
-    await chrome.scripting.insertCSS({ target: { tabId: tab.id }, files: ['content.css'] });
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
-    await chrome.tabs.sendMessage(tab.id, { type: 'SNAPSHARE_CAPTURE', image });
+    if (isStore(tab.url || tab.pendingUrl)) {
+      await openEditor(tab, image);
+    } else {
+      try {
+        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
+        await chrome.tabs.sendMessage(tab.id, { type: 'SNAPSHARE_CAPTURE', image });
+      } catch {
+        await openEditor(tab, image);
+      }
+    }
     await clearActionError(tab.id);
   } catch (error) {
     const details = error instanceof Error ? error.message : String(error);
@@ -57,7 +81,13 @@ chrome.action.onClicked.addListener(async (tab) => {
   }
 });
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'SNAPSHARE_EDITOR_READY' && pendingImages.has(sender.url)) {
+    const image = pendingImages.get(sender.url);
+    pendingImages.delete(sender.url);
+    sendResponse({ image });
+    return false;
+  }
   if (message?.type !== 'SNAPSHARE_UPLOAD' || typeof message.dataUrl !== 'string') return false;
   uploadImage(message.dataUrl).then(sendResponse).catch((error) => sendResponse({ error: error.message || 'Upload failed' }));
   return true;
