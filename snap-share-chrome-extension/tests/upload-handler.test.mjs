@@ -8,7 +8,7 @@ const source = await readFile(
   'utf8',
 )
 
-test('posts PNG bytes to SnapShare and returns the Vercel Blob link', async () => {
+test('posts PNG bytes to SnapShare and returns the short share link', async () => {
   let uploaded
   const context = vm.createContext({
     atob,
@@ -16,7 +16,7 @@ test('posts PNG bytes to SnapShare and returns the Vercel Blob link', async () =
     Uint8Array,
     fetch: async (url, options) => {
       uploaded = { url, options }
-      return Response.json({ url: 'https://store.public.blob.vercel-storage.com/captures/image.png' })
+      return Response.json({ url: 'https://snapshare-rouge.vercel.app/i/330d3131-c0dc-4289-93de-d29ef067b465' })
     },
   })
   vm.runInContext(`${source}\nglobalThis.uploadImageForTest = uploadImage`, context)
@@ -26,7 +26,7 @@ test('posts PNG bytes to SnapShare and returns the Vercel Blob link', async () =
     `data:image/png;base64,${Buffer.from(image).toString('base64')}`,
   )
 
-  assert.equal(result.url, 'https://store.public.blob.vercel-storage.com/captures/image.png')
+  assert.equal(result.url, 'https://snapshare-rouge.vercel.app/i/330d3131-c0dc-4289-93de-d29ef067b465')
   assert.equal(
     uploaded.url,
     'https://snapshare-rouge.vercel.app/api/upload',
@@ -57,7 +57,7 @@ test('rejects non-PNG and oversized screenshots before sending a request', async
     Uint8Array,
     fetch: async () => {
       requestCount += 1
-      return Response.json({ url: 'https://store.public.blob.vercel-storage.com/image.png' })
+      return Response.json({ url: 'https://snapshare-rouge.vercel.app/i/330d3131-c0dc-4289-93de-d29ef067b465' })
     },
   })
   vm.runInContext(`${source}\nglobalThis.uploadImageForTest = uploadImage`, context)

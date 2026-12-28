@@ -9,4 +9,4 @@ LOAD THE EXTENSION
 5. After replacing the extension files, open chrome://extensions/ and click Reload on SnapShare before testing. If capture fails, the page shows Chrome’s error and SnapShare marks its toolbar icon with an alert.
 
 REAL SHARE LINKS
-Share uploads the selected PNG to the SnapShare Vercel Blob service and returns a public link that anyone with the link can open. Uploads are limited to 4 MB. A Vercel Blob store must be connected to the SnapShare Vercel project so BLOB_READ_WRITE_TOKEN is available to the deployment.
+Share uploads the selected PNG to the SnapShare Vercel Blob service, opens a short SnapShare link in a new tab, and closes the screenshot editor. The shared page displays the image and has a button to copy its link. Uploads are limited to 4 MB. A Vercel Blob store must be connected to the SnapShare Vercel project so BLOB_READ_WRITE_TOKEN is available to the deployment.

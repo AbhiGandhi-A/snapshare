@@ -72,7 +72,8 @@ export async function POST(request: Request) {
     return jsonError('Image sharing is not configured correctly on the server.', 503)
   }
 
-  const pathname = `captures/${randomUUID()}.png`
+  const imageId = randomUUID()
+  const pathname = `captures/${imageId}.png`
   const requestId = `${storeId}:${Date.now()}:${randomUUID()}`
 
   try {
@@ -113,7 +114,7 @@ export async function POST(request: Request) {
       return jsonError('The image was uploaded, but no share link was returned.', 502)
     }
 
-    return Response.json({ url: result.url })
+    return Response.json({ url: new URL(`/i/${imageId}`, request.url).toString() })
   } catch (error) {
     console.error('Vercel Blob upload request failed:', error)
     return jsonError('The image could not be uploaded. Please try again.', 502)

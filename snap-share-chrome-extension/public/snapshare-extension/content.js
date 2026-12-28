@@ -4,7 +4,6 @@
   const standalone = location.protocol === 'chrome-extension:';
   let host, root, image, imageEl, selection, shade, canvas, ctx, toolbar, crop = { x: innerWidth * .15, y: innerHeight * .15, w: innerWidth * .62, h: innerHeight * .62 }, tool = 'select', color = '#638bff', stroke = 3, marks = [], active = null, drag = null, toastTimer;
   const colors = ['#ff5d5d','#f5c84c','#57d69b','#638bff','#f5f7fa','#111318'];
-  const escape = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
   const point = (e) => ({ x:e.clientX, y:e.clientY });
   const updateCrop = () => {
@@ -69,9 +68,8 @@
       });
     });
     if (!result?.url) throw new Error(result?.error || 'No share link returned');
-    if (host.isConnected) showShare(result.url);
+    if (host.isConnected) close();
   };
-  const showShare = (url) => {const modal=document.createElement('div');modal.className='ss-modal-bg';modal.innerHTML=`<section class="ss-modal" role="dialog" aria-modal="true" aria-labelledby="ss-share-title"><h2 id="ss-share-title">Your capture is ready</h2><p>Anyone with this link can view your screenshot.</p><input class="ss-link" aria-label="Share link" readonly value="${escape(url)}"><div class="ss-modal-actions"><button class="ss-btn ss-close">Done</button><button class="ss-primary ss-copy-link">Copy link</button><button class="ss-btn ss-open-link">Open link ↗</button></div></section>`;root.append(modal);modal.querySelector('.ss-close').onclick=()=>modal.remove();modal.querySelector('.ss-copy-link').onclick=async()=>{try{await navigator.clipboard.writeText(url);notify('Link copied!')}catch{notify('Clipboard unavailable')}};modal.querySelector('.ss-open-link')?.addEventListener('click',()=>window.open(url,'_blank','noopener,noreferrer'));};
   const past = [], future = [];
   let pinned, previousCrop;
   function commit(mark) {

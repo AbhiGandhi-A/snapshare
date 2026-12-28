@@ -89,6 +89,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
   if (message?.type !== 'SNAPSHARE_UPLOAD' || typeof message.dataUrl !== 'string') return false;
-  uploadImage(message.dataUrl).then(sendResponse).catch((error) => sendResponse({ error: error.message || 'Upload failed' }));
+  uploadImage(message.dataUrl).then(async (result) => {
+    try {
+      const options = { url: result.url };
+      if (Number.isInteger(sender.tab?.windowId)) options.windowId = sender.tab.windowId;
+      await chrome.tabs.create(options);
+      sendResponse(result);
+    } catch (error) {
+      console.error('SnapShare could not open the shared image:', error);
+      sendResponse({ error: 'The image was uploaded, but SnapShare could not open it in a new tab.' });
+    }
+  }).catch((error) => sendResponse({ error: error.message || 'Upload failed' }));
   return true;
 });

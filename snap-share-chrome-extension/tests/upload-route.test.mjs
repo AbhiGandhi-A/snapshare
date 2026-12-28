@@ -51,7 +51,7 @@ test('rejects oversized requests before reading the body', async () => {
   assert.equal(response.status, 413)
 })
 
-test('returns a public Blob URL after uploading a valid PNG', async () => {
+test('returns a short SnapShare link after uploading a valid PNG', async () => {
   process.env.BLOB_READ_WRITE_TOKEN = testToken
   let uploadRequest
   globalThis.fetch = async (url, options) => {
@@ -63,12 +63,12 @@ test('returns a public Blob URL after uploading a valid PNG', async () => {
 
   const response = await POST(request())
   assert.equal(response.status, 200)
-  assert.deepEqual(await response.json(), {
-    url: 'https://store123.public.blob.vercel-storage.com/captures/test.png',
-  })
+  const { url } = await response.json()
+  assert.match(url, /^https:\/\/snapshare\.test\/i\/[0-9a-f-]{36}$/)
+  const imageId = url.split('/').at(-1)
   assert.equal(uploadRequest.url.origin, 'https://vercel.com')
   assert.equal(uploadRequest.url.pathname, '/api/blob/')
-  assert.match(uploadRequest.url.searchParams.get('pathname'), /^captures\/[0-9a-f-]+\.png$/)
+  assert.equal(uploadRequest.url.searchParams.get('pathname'), `captures/${imageId}.png`)
   assert.equal(uploadRequest.options.method, 'PUT')
   assert.equal(uploadRequest.options.headers.authorization, `Bearer ${testToken}`)
   assert.equal(uploadRequest.options.headers['x-vercel-blob-access'], 'public')
