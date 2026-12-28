@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 
 export const runtime = 'nodejs'
 
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     return jsonError('Image sharing is not configured correctly on the server.', 503)
   }
 
-  const imageId = randomUUID()
+  const imageId = randomBytes(6).toString('base64url')
   const pathname = `captures/${imageId}.png`
   const requestId = `${storeId}:${Date.now()}:${randomUUID()}`
 
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
       return jsonError('The image was uploaded, but no share link was returned.', 502)
     }
 
-    return Response.json({ url: new URL(`/i/${imageId}`, request.url).toString() })
+    return Response.json({ url: new URL(`/${imageId}`, request.url).toString() })
   } catch (error) {
     console.error('Vercel Blob upload request failed:', error)
     return jsonError('The image could not be uploaded. Please try again.', 502)

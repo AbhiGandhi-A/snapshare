@@ -64,7 +64,7 @@ test('returns a short SnapShare link after uploading a valid PNG', async () => {
   const response = await POST(request())
   assert.equal(response.status, 200)
   const { url } = await response.json()
-  assert.match(url, /^https:\/\/snapshare\.test\/i\/[0-9a-f-]{36}$/)
+  assert.match(url, /^https:\/\/snapshare\.test\/[A-Za-z0-9_-]{8}$/)
   const imageId = url.split('/').at(-1)
   assert.equal(uploadRequest.url.origin, 'https://vercel.com')
   assert.equal(uploadRequest.url.pathname, '/api/blob/')

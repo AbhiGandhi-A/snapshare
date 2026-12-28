@@ -1,0 +1,18 @@
+import { notFound } from 'next/navigation'
+import SharedImage from '../i/[id]/shared-image'
+
+export default async function ShortSharedImagePage({
+  params,
+}: {
+  params: Promise<{ id: string }>
+}) {
+  const { id } = await params
+  if (!/^[A-Za-z0-9_-]{8}$/.test(id)) notFound()
+
+  const token = process.env.BLOB_READ_WRITE_TOKEN
+  const storeId = token?.split('_')[3]
+  if (!storeId || !/^[a-z0-9-]+$/i.test(storeId)) notFound()
+
+  const imageUrl = `https://${storeId}.public.blob.vercel-storage.com/captures/${id}.png`
+  return <SharedImage imageUrl={imageUrl} />
+}
