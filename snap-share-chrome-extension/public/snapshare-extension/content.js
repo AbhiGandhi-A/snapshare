@@ -249,7 +249,7 @@
     }
   }
   function showError(message){document.getElementById('snapshare-error-host')?.remove();const errorHost=document.createElement('div');errorHost.id='snapshare-error-host';errorHost.style.cssText='all:initial;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647';const shadow=errorHost.attachShadow({mode:'closed'});const style=document.createElement('style');style.textContent=':host{all:initial}.toast{max-width:min(620px,calc(100vw - 24px));border:1px solid #8a3939;border-radius:7px;background:#241515;padding:9px 13px;color:#ffe3e3;font:13px/1.45 system-ui,sans-serif;box-shadow:0 8px 28px #0008}';const toast=document.createElement('div');toast.className='toast';toast.setAttribute('role','alert');toast.textContent=message;shadow.append(style,toast);document.documentElement.append(errorHost);window.setTimeout(()=>errorHost.remove(),7000)}
-  function onMessage(message){if(message?.type==='SNAPSHARE_CAPTURE')start(message.image);if(message?.type==='SNAPSHARE_ERROR')showError(message.message||'SnapShare could not capture this page.')}
+  function onMessage(message){if(message?.type==='SNAPSHARE_CAPTURE')start(message.image);if(message?.type==='SNAPSHARE_ERROR')showError(message.message||'SnapShare could not capture this page.');if(message?.type==='SNAPSHARE_CLOSE')close()}
   chrome.runtime.onMessage.addListener(onMessage);window.addEventListener('keydown',keys);
   if (standalone) {
     chrome.runtime.sendMessage({ type: 'SNAPSHARE_EDITOR_READY' }, response => {

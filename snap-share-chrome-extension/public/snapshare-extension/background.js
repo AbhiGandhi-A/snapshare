@@ -91,6 +91,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type !== 'SNAPSHARE_UPLOAD' || typeof message.dataUrl !== 'string') return false;
   uploadImage(message.dataUrl).then(async (result) => {
     try {
+      if (Number.isInteger(sender.tab?.id)) {
+        await chrome.tabs.sendMessage(sender.tab.id, { type: 'SNAPSHARE_CLOSE' });
+      }
+    } catch (error) {
+      console.warn('SnapShare could not close the capture interface:', error);
+    }
+    try {
       const options = { url: result.url };
       if (Number.isInteger(sender.tab?.windowId)) options.windowId = sender.tab.windowId;
       await chrome.tabs.create(options);
