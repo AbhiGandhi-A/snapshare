@@ -1,5 +1,19 @@
 importScripts('upload-handler.js');
 
+async function track(event) {
+  try {
+    const { metricsId } = await chrome.storage.local.get('metricsId');
+    if (!metricsId) return;
+    await fetch(new URL('/api/events', UPLOAD_ENDPOINT), {
+      method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event, id: metricsId }),
+    });
+  } catch {
+    // Reporting must never interrupt a capture.
+  }
+}
+
 const DEFAULT_ACTION_TITLE = 'Capture with SnapShare';
 const isWebPage = (url) => /^https?:\/\//i.test(url || '');
 const isStore = (url) => /^https?:\/\/(?:chromewebstore\.google\.com(?:\/|$)|chrome\.google\.com\/webstore(?:[/?#]|$))/i.test(url);
@@ -62,6 +76,7 @@ chrome.action.onClicked.addListener(async (tab) => {
     if (typeof image !== 'string' || !image.startsWith('data:image/')) {
       throw new Error('Chrome returned no image data. Reload SnapShare and try again.');
     }
+    void track('screenshot');
     if (isStore(tab.url || tab.pendingUrl)) {
       await openEditor(tab, image);
     } else {
@@ -74,6 +89,7 @@ chrome.action.onClicked.addListener(async (tab) => {
     }
     await clearActionError(tab.id);
   } catch (error) {
+    void track('capture_failed');
     const details = error instanceof Error ? error.message : String(error);
     const message = `SnapShare could not capture this page: ${details}`;
     console.error('SnapShare capture failed:', error);
@@ -82,6 +98,11 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'SNAPSHARE_METRIC' && ['copy', 'download'].includes(message.event)) {
+    void track(message.event);
+    sendResponse({});
+    return false;
+  }
   if (message?.type === 'SNAPSHARE_EDITOR_READY' && pendingImages.has(sender.url)) {
     const image = pendingImages.get(sender.url);
     pendingImages.delete(sender.url);
@@ -90,6 +111,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message?.type !== 'SNAPSHARE_UPLOAD' || typeof message.dataUrl !== 'string') return false;
   uploadImage(message.dataUrl).then(async (result) => {
+    void track('upload');
     try {
       if (Number.isInteger(sender.tab?.id)) {
         await chrome.tabs.sendMessage(sender.tab.id, { type: 'SNAPSHARE_CLOSE' });
@@ -106,6 +128,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       console.error('SnapShare could not open the shared image:', error);
       sendResponse({ error: 'The image was uploaded, but SnapShare could not open it in a new tab.' });
     }
-  }).catch((error) => sendResponse({ error: error.message || 'Upload failed' }));
+  }).catch((error) => {
+    void track('upload_failed');
+    sendResponse({ error: error.message || 'Upload failed' });
+  });
   return true;
 });

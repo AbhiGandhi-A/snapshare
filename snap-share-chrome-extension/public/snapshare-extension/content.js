@@ -50,8 +50,11 @@
     for(let i=0;i<bytes.length;i++) buffer[i]=bytes.charCodeAt(i);
     return new Blob([buffer],{type:'image/png'});
   };
-  const copyImage = async () => { try {const blob=output();await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);notify('Copied to clipboard!')}catch(e){notify('Clipboard unavailable — use Download')} };
-  const download = () => {const blob=output(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`snapshare-${new Date().toISOString().slice(0,10)}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('Screenshot downloaded')};
+  const trackAction = event => {
+    try { chrome.runtime.sendMessage({type:'SNAPSHARE_METRIC', event}).catch(() => {}); } catch {}
+  };
+  const copyImage = async () => { try {const blob=output();await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);trackAction('copy');notify('Copied to clipboard!')}catch(e){notify('Clipboard unavailable — use Download')} };
+  const download = () => {const blob=output(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`snapshare-${new Date().toISOString().slice(0,10)}.png`;a.click();trackAction('download');setTimeout(()=>URL.revokeObjectURL(url),1000);notify('Screenshot downloaded')};
   const share = async () => {
     const blob=output();
     if (blob.size > 4*1024*1024) throw new Error('Select a smaller area to share a PNG under 4 MB.');

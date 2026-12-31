@@ -10,3 +10,6 @@ LOAD THE EXTENSION
 
 REAL SHARE LINKS
 Share uploads the selected PNG to the SnapShare Vercel Blob service, opens a short SnapShare link in a new tab, and closes the screenshot editor. The shared page displays the image and has a button to copy its link. Uploads are limited to 4 MB. A Vercel Blob store must be connected to the SnapShare Vercel project so BLOB_READ_WRITE_TOKEN is available to the deployment.
+
+OPTIONAL USAGE STATISTICS
+Right-click SnapShare and choose Options to enable or disable usage statistics. Off by default.

@@ -30,7 +30,13 @@ const sections = [
   {
     title: 'Permissions',
     paragraphs: [
-      'SnapShare uses activeTab and scripting to capture the visible active tab and show the selection and annotation interface after you click the extension. It uses clipboardWrite only when you choose Copy. The extension contacts the SnapShare upload service only when you choose Share.',
+      'SnapShare uses activeTab and scripting to capture the visible active tab and show the selection and annotation interface after you click the extension. It uses clipboardWrite only when you choose Copy. Chrome storage holds a random identifier only when you enable usage statistics.',
+    ],
+  },
+  {
+    title: 'Optional usage statistics',
+    paragraphs: [
+      'Usage statistics are off by default. In extension options, you can allow SnapShare to send capture, upload, copy, download and failure events with a random installation ID to our server. We use aggregate counts and approximate installation totals for up to 32 days. Events may also be sent to Google Analytics with a pseudonymous identifier. Statistics exclude screenshot contents, tab URLs and clipboard data. Turn statistics off to stop sending events and delete the local identifier.',
     ],
   },
   {
