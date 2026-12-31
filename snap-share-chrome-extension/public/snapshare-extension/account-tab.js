@@ -30,6 +30,16 @@
       header strong { flex:1 }
       header button { box-shadow:none; border-radius:9px; }
       iframe { flex:1; width:100%; border:none; color-scheme:dark }
+      button.ss-minimized { position:fixed; right:18px; bottom:18px; border-radius:12px; background:#4264e8; padding:10px 13px; color:white; box-shadow:0 8px 28px #0007 }
+      button.ss-minimized:hover { filter:brightness(1.12) }
+      .ss-resize { position:absolute; z-index:3; touch-action:none }
+      .ss-resize.n,.ss-resize.s { left:14px; right:14px; height:8px; cursor:ns-resize }
+      .ss-resize.e,.ss-resize.w { top:14px; bottom:14px; width:8px; cursor:ew-resize }
+      .ss-resize.n { top:0 } .ss-resize.s { bottom:0 }
+      .ss-resize.e { right:0 } .ss-resize.w { left:0 }
+      .ss-resize.ne,.ss-resize.nw,.ss-resize.se,.ss-resize.sw { width:14px; height:14px }
+      .ss-resize.ne { top:0; right:0; cursor:nesw-resize } .ss-resize.nw { top:0; left:0; cursor:nwse-resize }
+      .ss-resize.se { bottom:0; right:0; cursor:nwse-resize } .ss-resize.sw { bottom:0; left:0; cursor:nesw-resize }
       @keyframes slide { from { opacity:0; transform:translateY(-9px) } }
       @media(prefers-reduced-motion:reduce){dialog[open],nav:not([hidden]){animation:none}}
     </style>
@@ -42,9 +52,21 @@
       <header>
         <button aria-label="Back to account menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
         <strong id="ss-title">SnapShare</strong>
+        <button aria-label="Minimize account"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg></button>
         <button aria-label="Close account"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
       </header>
+      <i class="ss-resize n" data-resize="n"></i><i class="ss-resize s" data-resize="s"></i>
+      <i class="ss-resize e" data-resize="e"></i><i class="ss-resize w" data-resize="w"></i>
+      <i class="ss-resize ne" data-resize="ne"></i><i class="ss-resize nw" data-resize="nw"></i>
+      <i class="ss-resize se" data-resize="se"></i><i class="ss-resize sw" data-resize="sw"></i>
     </dialog>`;
+  const minimized=document.createElement('button');
+  minimized.className='ss-minimized';
+  minimized.hidden=true;
+  minimized.title='Restore SnapShare account';
+  minimized.setAttribute('aria-label','Restore SnapShare account');
+  minimized.innerHTML='<img alt="" width="22" height="22" src="'+chrome.runtime.getURL('icons/icon48.png')+'"><span>SnapShare</span>';
+  shadow.append(minimized);
   const button = shadow.querySelector('button');
   const menu = shadow.querySelector('nav');
   document.documentElement.append(host);
@@ -57,7 +79,46 @@
     button.setAttribute('aria-expanded','false');
   }
   const dialog = shadow.querySelector('dialog');
-  const [back,dismiss] = dialog.querySelectorAll('button');
+  const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
+  dialog.addEventListener('pointerdown',event=>{
+    const handle=event.target.closest?.('[data-resize]');
+    if (!handle || !event.isPrimary) return;
+    event.preventDefault();
+    const direction=handle.dataset.resize;
+    const start=dialog.getBoundingClientRect();
+    const x=event.clientX,y=event.clientY;
+    const move=e=>{
+      const dx=e.clientX-x,dy=e.clientY-y;
+      let left=start.left,top=start.top,width=start.width,height=start.height;
+      if (direction.includes('e')) width=clamp(start.width+dx,280,innerWidth-start.left);
+      if (direction.includes('w')) {
+        left=clamp(start.left+dx,0,start.right-280);
+        width=start.right-left;
+      }
+      if (direction.includes('s')) height=clamp(start.height+dy,240,innerHeight-start.top);
+      if (direction.includes('n')) {
+        top=clamp(start.top+dy,0,start.bottom-240);
+        height=start.bottom-top;
+      }
+      dialog.style.inset='auto';
+      dialog.style.margin='0';
+      dialog.style.right='auto';
+      dialog.style.bottom='auto';
+      dialog.style.left=left+'px';
+      dialog.style.top=top+'px';
+      dialog.style.width=width+'px';
+      dialog.style.height=height+'px';
+    };
+    const up=()=>{
+      window.removeEventListener('pointermove',move);
+      window.removeEventListener('pointerup',up);
+      window.removeEventListener('pointercancel',up);
+    };
+    window.addEventListener('pointermove',move);
+    window.addEventListener('pointerup',up);
+    window.addEventListener('pointercancel',up);
+  });
+  const [back,minimize,dismiss] = dialog.querySelectorAll('button');
   const origin = 'https://snapshare-rouge.vercel.app';
   const notice = document.createElement('p');
   notice.style.cssText='margin:24px;color:#b9c9e5;line-height:1.5';
@@ -70,13 +131,25 @@
     button.focus();
   }
   back.onclick=()=>{ hidePanel(); openMenu(); };
+  minimize.onclick=()=>{
+    dialog.close();
+    minimized.hidden=false;
+  };
   dismiss.onclick=hidePanel;
+  minimized.onclick=()=>{
+    minimized.hidden=true;
+    dialog.showModal();
+  };
   dialog.oncancel=e=>{ e.preventDefault(); hidePanel(); };
   dialog.onclick=e=>{
     if (e.target===dialog && e.clientX<dialog.getBoundingClientRect().left) hidePanel();
   };
   async function openPanel(path) {
     if (dialog.open) hidePanel();
+    if (!dialog.open && !minimized.hidden) {
+      minimized.hidden=true;
+      dialog.querySelector('iframe')?.remove();
+    }
     close();
     const request=generation;
     notice.hidden=false;
