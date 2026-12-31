@@ -21,10 +21,7 @@ export const dayKey = (offset = 0) => new Date(Date.now() - offset * 86400000).t
 
 export async function report(days: number) {
   const dates = Array.from({length: days}, (_, i) => dayKey(days - i - 1))
-  const [unique, ...counts] = await redis(
-    ['PFCOUNT', ...dates.map(date => 'ss:users:' + date)],
-    ...dates.map(date => ['HMGET', 'ss:events:' + date, ...events]),
-  )
+  const counts = await redis(...dates.map(date => ['HMGET', 'ss:events:' + date, ...events]))
   const daily = counts.map((row, i) => ({date: dates[i], values: (row as unknown[]).map(Number)}))
-  return {unique: Number(unique), daily, totals: events.map((_, i) => daily.reduce((n, day) => n + day.values[i], 0))}
+  return {daily, totals: events.map((_, i) => daily.reduce((n, day) => n + day.values[i], 0))}
 }

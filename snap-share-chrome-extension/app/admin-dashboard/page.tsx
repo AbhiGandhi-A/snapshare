@@ -1,6 +1,7 @@
-import { Camera, Images, Copy, Download, CloudAlert, ScanLine, Users } from 'lucide-react'
+import { Camera, Images, Copy, Download, CloudAlert, ScanLine } from 'lucide-react'
 import { authenticated, login, logout } from './actions'
 import { configured, report } from '@/lib/metrics'
+import LiveUsers from './live-users'
 
 export const metadata = {title: 'SnapShare · Admin', robots: {index: false, follow: false}}
 const labels = ['Screenshots', 'Images uploaded', 'Clipboard copies', 'Downloads started', 'Failed uploads', 'Failed captures']
@@ -33,7 +34,7 @@ export default async function Admin({searchParams}: {searchParams: Promise<{days
     </form>
   </main>
 
-  const {daily, totals, unique} = data
+  const {daily, totals} = data
   const max = Math.max(1, ...daily.map(day => day.values[0]))
   return <main className="mx-auto max-w-6xl px-5 py-10 text-sm">
     <header className="flex justify-between border-b border-white/10 pb-5">
@@ -57,7 +58,7 @@ export default async function Admin({searchParams}: {searchParams: Promise<{days
     </div>
     <section className={panel+' my-4'}>
       <div className="flex flex-wrap justify-between gap-3"><h2 className="font-semibold">Daily screenshots</h2>
-        <span className="flex gap-2 text-teal-300"><Users size={17}/> {unique} estimated active installations</span></div>
+        <LiveUsers /></div>
       {!totals.some(Boolean) && <p className="mt-6 text-slate-400">No events received in this period.</p>}
       <div className="mt-6 flex h-40 items-end gap-1" aria-hidden>
         {daily.map(({date,values}) => <div key={date} title={date+' · '+values[0]} className="flex-1 rounded-t bg-blue-500 hover:bg-blue-300" style={{height: Math.max(1,values[0]/max*100)+'%'}}/>)}

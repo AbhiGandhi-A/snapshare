@@ -17,14 +17,12 @@ export async function POST(request: Request) {
   const user = createHash('sha256').update(id).digest('hex')
   const date = dayKey()
   const key = 'ss:events:' + date
-  const users = 'ss:users:' + date
   const ttl = 32 * 86400
   try {
     const limit = 'ss:rate:' + user
     const [requests] = await redis(['INCR', limit], ['EXPIRE', limit, 60, 'NX'])
     if (Number(requests) > 120) return new Response(null, {status: 429})
-    await redis(['HINCRBY', key, event, 1], ['PFADD', users, user],
-      ['EXPIRE', key, ttl], ['EXPIRE', users, ttl])
+    await redis(['HINCRBY', key, event, 1], ['EXPIRE', key, ttl])
   } catch {
     return new Response(null, {status: 503})
   }

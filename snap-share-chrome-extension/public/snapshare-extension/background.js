@@ -1,5 +1,142 @@
 importScripts('upload-handler.js');
 
+const FIREBASE_API_KEY = 'AIzaSyD6zGLOaLkd7gLUtK-yi0MXpuYkVCeCtNg';
+const FIREBASE_DATABASE_URL = 'https://snapsharee-default-rtdb.firebaseio.com';
+const PRESENCE_ALARM = 'snapshare-presence';
+
+async function signInPresence() {
+  const response = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_API_KEY}`,
+    {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({returnSecureToken: true}),
+    },
+  );
+  const result = await response.json();
+  if (!response.ok || !result.localId || !result.idToken || !result.refreshToken) {
+    throw new Error('Firebase anonymous authentication failed');
+  }
+  await chrome.storage.local.set({
+    presenceUid: result.localId,
+    presenceIdToken: result.idToken,
+    presenceRefreshToken: result.refreshToken,
+    presenceExpires: Date.now() + Number(result.expiresIn) * 1000,
+  });
+  return {uid: result.localId, idToken: result.idToken};
+}
+
+async function refreshPresenceAuth(refreshToken) {
+  const response = await fetch(
+    `https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`,
+    {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        refresh_token: refreshToken,
+      }),
+    },
+  );
+  const result = await response.json();
+  if (!response.ok || !result.user_id || !result.id_token || !result.refresh_token) {
+    return signInPresence();
+  }
+  await chrome.storage.local.set({
+    presenceUid: result.user_id,
+    presenceIdToken: result.id_token,
+    presenceRefreshToken: result.refresh_token,
+    presenceExpires: Date.now() + Number(result.expires_in) * 1000,
+  });
+  return {uid: result.user_id, idToken: result.id_token};
+}
+
+async function getPresenceAuth() {
+  const auth = await chrome.storage.local.get([
+    'presenceUid',
+    'presenceIdToken',
+    'presenceRefreshToken',
+    'presenceExpires',
+  ]);
+  if (auth.presenceUid && auth.presenceIdToken && auth.presenceExpires > Date.now() + 60000) {
+    return {uid: auth.presenceUid, idToken: auth.presenceIdToken};
+  }
+  if (auth.presenceRefreshToken) {
+    try {
+      return await refreshPresenceAuth(auth.presenceRefreshToken);
+    } catch {
+      await chrome.storage.local.remove([
+        'presenceUid',
+        'presenceIdToken',
+        'presenceRefreshToken',
+        'presenceExpires',
+      ]);
+    }
+  }
+  return signInPresence();
+}
+
+async function heartbeatPresence() {
+  const {metricsId} = await chrome.storage.local.get('metricsId');
+  if (!metricsId) return;
+  try {
+    const {uid, idToken} = await getPresenceAuth();
+    const response = await fetch(
+      `${FIREBASE_DATABASE_URL}/presence/${encodeURIComponent(uid)}.json?auth=${encodeURIComponent(idToken)}`,
+      {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({lastSeen: Date.now()}),
+      },
+    );
+    if (!response.ok) throw new Error(`Firebase presence update failed (${response.status})`);
+  } catch (error) {
+    console.warn('SnapShare presence heartbeat unavailable:', error);
+  }
+}
+
+async function removePresence() {
+  const {presenceUid, presenceIdToken} = await chrome.storage.local.get([
+    'presenceUid',
+    'presenceIdToken',
+  ]);
+  if (!presenceUid || !presenceIdToken) return;
+  try {
+    await fetch(
+      `${FIREBASE_DATABASE_URL}/presence/${encodeURIComponent(presenceUid)}.json?auth=${encodeURIComponent(presenceIdToken)}`,
+      {method: 'DELETE'},
+    );
+  } catch {
+    // Presence is filtered by inactivity even if removal is unreachable.
+  }
+  await chrome.storage.local.remove([
+    'presenceUid',
+    'presenceIdToken',
+    'presenceRefreshToken',
+    'presenceExpires',
+  ]);
+}
+
+async function configurePresence() {
+  const {metricsId} = await chrome.storage.local.get('metricsId');
+  if (metricsId) {
+    await chrome.alarms.create(PRESENCE_ALARM, {periodInMinutes: 0.5});
+    void heartbeatPresence();
+  } else {
+    await chrome.alarms.clear(PRESENCE_ALARM);
+    await removePresence();
+  }
+}
+
+chrome.runtime.onStartup.addListener(configurePresence);
+chrome.runtime.onInstalled.addListener(configurePresence);
+chrome.alarms.onAlarm.addListener(alarm => {
+  if (alarm.name === PRESENCE_ALARM) void heartbeatPresence();
+});
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName === 'local' && changes.metricsId) void configurePresence();
+});
+
 async function track(event) {
   try {
     const { metricsId } = await chrome.storage.local.get('metricsId');
@@ -98,6 +235,11 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'SNAPSHARE_PRESENCE_CHANGED') {
+    void configurePresence();
+    sendResponse({});
+    return false;
+  }
   if (message?.type === 'SNAPSHARE_METRIC' && ['copy', 'download'].includes(message.event)) {
     void track(message.event);
     sendResponse({});

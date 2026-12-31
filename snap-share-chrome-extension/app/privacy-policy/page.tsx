@@ -36,7 +36,7 @@ const sections = [
   {
     title: 'Optional usage statistics',
     paragraphs: [
-      'Usage statistics are off by default. In extension options, you can allow SnapShare to send capture, upload, copy, download and failure events with a random installation ID to our server. We use aggregate counts and approximate installation totals for up to 32 days. Events may also be sent to Google Analytics with a pseudonymous identifier. Statistics exclude screenshot contents, tab URLs and clipboard data. Turn statistics off to stop sending events and delete the local identifier.',
+      'Usage statistics are off by default. In extension options, you can allow SnapShare to send capture, upload, copy, download and failure events with a random installation ID to our server. We use aggregate counts for up to 32 days and an anonymous, temporary installation identifier to show whether usage statistics are currently active. Live presence heartbeats stop after 60 seconds without a 30-second heartbeat. Events may also be sent to Google Analytics with a pseudonymous identifier. Statistics exclude screenshot contents, tab URLs and clipboard data. Turn statistics off to stop sending events and remove the local and live identifiers.',
     ],
   },
   {
