@@ -61,7 +61,9 @@ export default function Dashboard() {
   useEffect(()=>{
     if (!account) return
     const params = new URLSearchParams(location.search)
-    const item = account.shots.find(s=>!s.trashed && s.id===(params.get('protect')||params.get('view')))
+    const requested=params.get('protect')||params.get('view')
+    if (!requested) return
+    const item = account.shots.find(s=>!s.trashed && (s.id===requested || s.code===requested))
     if (!item) return
     history.replaceState(null,'','/dashboard'+panelHash())
     if (params.has('protect')) protect(item)
@@ -129,7 +131,15 @@ export default function Dashboard() {
     tell('Saved privately')
   }
   async function share(shot:Shot,native=false) {
-    const url = location.origin+'/'+shot.id
+    let code=shot.code
+    if (!code) {
+      const response=await accountFetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'link',id:shot.id})})
+      if (!response.ok) throw new Error('Could not create a short link. Please retry.')
+      code=(await response.json()).code
+    }
+    if (!code) throw new Error('Screenshot unavailable.')
+    const url = location.origin+'/'+code
     if (native && navigator.share) await navigator.share({url,title:shot.name})
     else {await navigator.clipboard.writeText(url);tell('Link copied')}
   }

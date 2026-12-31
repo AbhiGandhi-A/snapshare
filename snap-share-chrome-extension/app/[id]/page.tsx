@@ -1,4 +1,5 @@
-import { notFound } from 'next/navigation'
+import {validId,validCode,shortenExisting} from '@/lib/r2'
+import { notFound, redirect } from 'next/navigation'
 import SharedImage from '../i/[id]/shared-image'
 
 export default async function ShortSharedImagePage({
@@ -7,7 +8,12 @@ export default async function ShortSharedImagePage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  if (/^[a-f0-9]{96}$/.test(id)) return <SharedImage imageUrl={'/api/photo?id='+id} />
+  if (validId.test(id)) {
+    const code=await shortenExisting(id)
+    if (!code) notFound()
+    redirect('/'+code)
+  }
+  if (validCode.test(id)) return <SharedImage imageUrl={'/api/photo?id='+id} />
   if (!/^[A-Za-z0-9_-]{8}$/.test(id)) notFound()
 
   const token = process.env.BLOB_READ_WRITE_TOKEN

@@ -1,5 +1,6 @@
 export type Shot = {
   id: string
+  code?: string
   name: string
   created: number
   bytes: number

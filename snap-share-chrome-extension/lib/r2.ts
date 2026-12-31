@@ -7,7 +7,7 @@ export const owner = (uid: string) => hash(uid)
 export const validId = /^[a-f0-9]{96}$/
 export type Library = { shots: Shot[], locks?: Record<string,string>, deleting?: boolean }
 
-// Only server-generated hexadecimal identifiers and fixed paths enter the canonical URI.
+// Only server-generated URL-safe identifiers and fixed paths enter the canonical URI.
 async function object(method: 'GET'|'PUT'|'DELETE', key: string, data?: Buffer, condition?: Record<string,string>) {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim()
   const bucket = process.env.CLOUDFLARE_BUCKET_NAME?.trim()
@@ -68,9 +68,45 @@ export async function modify(user: string, update: (current: Library)=>void, del
   throw new Error('Concurrent edits. Retry.')
 }
 
+// A 96-bit public code hides the account prefix. The photo endpoint still
+// checks the current library entry on every request, including password POSTs.
+export const validCode = /^[A-Za-z0-9_-]{16}$/
+export const shareCode = (id:string) => createHash('sha256').update(id).digest('base64url').slice(0,16)
+const linkKey = (code:string) => 'links/'+code
+
+export async function resolveCode(code:string) {
+  if (!validCode.test(code)) return null
+  const response = await object('GET',linkKey(code))
+  if (!response.ok) return null
+  const id = await response.text()
+  return validId.test(id) && shareCode(id)===code ? id : null
+}
+
+async function reserveCode(id:string) {
+  const code=shareCode(id)
+  const result=await object('PUT',linkKey(code),Buffer.from(id),{'If-None-Match':'*'})
+  if (!result.ok && await resolveCode(code)!==id) throw new Error('Share code unavailable')
+  return code
+}
+
+// Only create mappings for existing screenshots, never arbitrary incoming IDs.
+export async function shortenExisting(id:string) {
+  if (!validId.test(id)) return null
+  const index=await library(id.slice(0,64))
+  const shot=index.shots.find(s=>s.id===id)
+  if (!shot || index.deleting) return null
+  if (shot.code) return shot.code
+  const code=shareCode(id)
+  return await resolveCode(code)===id ? code : reserveCode(id)
+}
+
 const file = (id:string) => id.slice(0,64)+'/'+id.slice(64)+'.png'
 export const photo = (id:string) => object('GET',file(id))
-export const removePhoto = (id:string) => object('DELETE',file(id))
+export async function removePhoto(id:string) {
+  const code=shareCode(id)
+  if (await resolveCode(code)===id) await object('DELETE',linkKey(code))
+  await object('DELETE',file(id))
+}
 export const removeIndex = (user:string) => object('DELETE',user+'/index.json')
 
 export async function saveShot(uid:string,image:Buffer,shared:boolean) {
@@ -81,6 +117,7 @@ export async function saveShot(uid:string,image:Buffer,shared:boolean) {
     bytes:image.length,shared,favorite:false,folder:'',expires:0,trashed:false}
   await object('PUT',file(id),image)
   try {
+    shot.code=await reserveCode(id)
     await modify(user,current=>current.shots.unshift(shot))
   } catch (error) {
     await removePhoto(id)

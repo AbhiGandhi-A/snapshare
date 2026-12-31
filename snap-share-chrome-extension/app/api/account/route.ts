@@ -1,7 +1,7 @@
 import {hashPassword} from '@/lib/share-password'
 import {accounts} from '@/lib/firebase-admin'
 import {member,sameOrigin} from '@/lib/member'
-import {owner,library,modify,removePhoto,removeIndex} from '@/lib/r2'
+import {owner,library,modify,shortenExisting,removePhoto,removeIndex} from '@/lib/r2'
 import {edit} from '@/lib/library'
 
 const deny = () => new Response(null,{status:401})
@@ -25,6 +25,11 @@ export async function POST(req:Request) {
   if (!session) return deny()
   const {action,ids,changes,name,avatar,id,password} = await req.json()
   const user = owner(session.uid)
+  if (action==='link') {
+    if (typeof id!=='string' || !id.startsWith(user)) return deny()
+    const code=await shortenExisting(id)
+    return Response.json({code},{status:code?200:404})
+  }
   if (action==='profile') {
     if (typeof name!=='string' || typeof avatar!=='string' || (avatar && !/^https:\/\//.test(avatar))) {
       return new Response(null,{status:400})

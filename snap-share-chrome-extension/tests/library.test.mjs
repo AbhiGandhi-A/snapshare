@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {edit,visible} from '../lib/library.ts'
-import {saveShot,library,modify,owner,photo,removePhoto,validId} from '../lib/r2.ts'
+import {saveShot,library,modify,owner,photo,removePhoto,validId,shareCode,resolveCode,shortenExisting} from '../lib/r2.ts'
 
 test('sharing expires at the deadline and trash restores privately',()=>{
   const shot={id:'fixed',shared:true,expires:100,trashed:false}
@@ -38,6 +38,7 @@ function mockBucket(t) {
     if(method==='GET') return entry?new Response(entry.body,{headers:{etag:entry.etag}}):new Response(null,{status:404})
     if(method==='DELETE') state.files.delete(url)
     if(method==='PUT'){
+      if(entry && headers['If-None-Match']==='*') return new Response(null,{status:412})
       if(url.endsWith('index.json')){
         if(state.fail) return new Response(null,{status:503})
         if(state.conflicts>0){state.conflicts--;return new Response(null,{status:412})}
@@ -94,4 +95,41 @@ test('extra whitespace on a pasted R2 key does not affect authorization',async t
   mockBucket(t)
   process.env.CLOUDFLARE_ACCESS_KEY_ID=' fixture\n'
   assert.deepEqual(await library(owner('a')),{shots:[]})
+})
+
+test('short links use a stable URL-safe code and disappear on permanent deletion',async t=>{
+  mockBucket(t)
+  const id=await saveShot('user',Buffer.from('image'),true)
+  const code=shareCode(id)
+  assert.match(code,/^[a-zA-Z0-9_-]{16}$/)
+  assert.equal((await library(owner('user'))).shots[0].code,code)
+  assert.equal(await resolveCode(code),id)
+  assert.equal(await shortenExisting(id),code)
+  await removePhoto(id)
+  assert.equal(await resolveCode(code),null)
+})
+
+test('old IDs get a stable alias only if the screenshot exists',async t=>{
+  const state=mockBucket(t)
+  const user=owner('user')
+  const id=user+'b'.repeat(32)
+  assert.equal(await shortenExisting(id),null)
+  assert.equal(state.files.size,0)
+  await modify(user,index=>index.shots.push({id,shared:true,protected:true}))
+  const code=await shortenExisting(id)
+  assert.equal(await shortenExisting(id),code)
+  assert.equal(await resolveCode(code),id)
+  assert.deepEqual((await library(user)).shots,[{id,shared:true,protected:true}])
+  assert.equal(await resolveCode('../index.json'),null)
+})
+
+test('shortening refuses to overwrite a conflicting alias',async t=>{
+  const state=mockBucket(t)
+  const user=owner('legacy')
+  const id=user+'c'.repeat(32)
+  await modify(user,index=>index.shots.push({id}))
+  const key=[...state.files.keys()][0].replace(user+'/index.json','links/'+shareCode(id))
+  state.files.set(key,{body:'d'.repeat(96)})
+  await assert.rejects(shortenExisting(id),/Share code unavailable/)
+  assert.equal(state.files.get(key).body,'d'.repeat(96))
 })

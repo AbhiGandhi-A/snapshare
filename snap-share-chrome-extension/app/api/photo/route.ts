@@ -1,7 +1,7 @@
 import {matchesPassword} from '@/lib/share-password'
 import {incrementEventRate} from '@/lib/metrics'
 import {member,sameOrigin} from '@/lib/member'
-import {owner, library, photo, validId} from '@/lib/r2'
+import {owner, library, photo, validId, resolveCode} from '@/lib/r2'
 import {visible} from '@/lib/library'
 
 export function GET(req:Request) { return serve(req) }
@@ -11,9 +11,10 @@ export function POST(req:Request) {
 }
 
 async function serve(req: Request) {
-  const id = new URL(req.url).searchParams.get('id') || ''
+  const key = new URL(req.url).searchParams.get('id') || ''
   const missing = () => new Response(null,{status:404})
-  if (!validId.test(id)) return missing()
+  const id=validId.test(key) ? key : await resolveCode(key)
+  if (!id) return missing()
   const user = id.slice(0,64)
   const index = await library(user)
   const shot = index.shots.find(item=>item.id===id)
