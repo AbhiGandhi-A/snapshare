@@ -19,3 +19,19 @@ test('inaccessible Shopify frame selects only the app origin for permission',()=
 test('overlapping tiles stop at the final valid scroll position',()=>{
   assert.deepEqual([...ctx.offsets(2020,630,504)],[0,504,1008,1390])
 })
+
+test('Shopify keeps one fixed header and footer even with a 66px final scroll',()=>{
+  for(const height of [971,2450]) for(const scale of [1,2]){
+    const step=905
+    const ys=ctx.offsets(height,step,Math.floor(step*.7))
+    const rows=new Array(height*scale).fill(null)
+    for(const y of ys){
+      for(let i=ctx.shopifySkip(ys,y,step,scale);i<step*scale;i++){
+        rows[y*scale+i]=i<80*scale?'header':i>=(step-66)*scale?'footer':y*scale+i
+      }
+    }
+    for(let i=0;i<rows.length;i++){
+      assert.equal(rows[i],i<80*scale?'header':i>=(height-66)*scale?'footer':i)
+    }
+  }
+})

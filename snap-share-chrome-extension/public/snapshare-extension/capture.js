@@ -130,6 +130,13 @@ function offsets(total,step,stride=step) {
   return points;
 }
 
+// Join Shopify tiles away from both the sticky header and floating footer.
+function shopifySkip(ys,y,step,scale) {
+  if (!y) return 0;
+  const previousEnd=ys[ys.indexOf(y)-1]+step;
+  return Math.max(0,Math.round((previousEnd+y)*scale/2)-Math.round(y*scale));
+}
+
 let stitching=false;
 async function fullCapture(tab) {
   if (stitching || !tab?.id) return;
@@ -145,7 +152,7 @@ async function fullCapture(tab) {
     if (!original || original.editing) throw new Error('Close the crop editor first.');
     const {totalWidth:w,totalHeight:h,stepX,stepY}=original;
     if (Math.ceil(w/stepX)*Math.ceil(h/stepY)>48) throw new Error('Page too large. Zoom out and try again.');
-    const xs=offsets(w,stepX), ys=offsets(h,stepY,shopify?Math.max(1,Math.floor(stepY*.8)):stepY);
+    const xs=offsets(w,stepX), ys=offsets(h,stepY,shopify?Math.max(1,Math.floor(stepY*.7)):stepY);
     if(xs.length*ys.length>48) throw new Error('Page too large. Zoom out and try again.');
     hidden=await chrome.tabs.sendMessage(tab.id,{type:'SNAPSHARE_HIDE_TAB'}).catch(()=>false);
     let canvas,scaleX,scaleY,count=0;
@@ -174,7 +181,7 @@ async function fullCapture(tab) {
         }
         const dx=Math.round(info.x*scaleX),dy=Math.round(info.y*scaleY);
         const sw=Math.round(stepX*scaleX),sh=Math.round(stepY*scaleY);
-        const skip=shopify && y ? Math.max(0,Math.round((ys[ys.indexOf(y)-1]+stepY)*scaleY)-dy) : 0;
+        const skip=shopify ? shopifySkip(ys,y,stepY,scaleY) : 0;
         canvas.getContext('2d').drawImage(bitmap,0,skip,sw,sh-skip,dx,dy+skip,sw,sh-skip);
       } finally { bitmap.close(); }
     }
