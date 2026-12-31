@@ -130,6 +130,18 @@ export default function Dashboard() {
     await load()
     tell('Saved privately')
   }
+  async function copyLink(shot:Shot) {
+    let code=shot.code
+    if (code?.length!==12) {
+      const response=await accountFetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'link',id:shot.id})})
+      if (!response.ok) throw new Error('Could not create a short link. Please retry.')
+      code=(await response.json()).code
+    }
+    if (!code) throw new Error('Screenshot unavailable.')
+    await navigator.clipboard.writeText(location.origin+'/'+code)
+    tell('Link copied')
+  }
   async function copyImage(shot:Shot) {
     const response=await accountFetch(image(shot))
     if (!response.ok) throw new Error('Image unavailable.')
@@ -250,8 +262,9 @@ export default function Dashboard() {
                     </div>
                     {!trash && <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2">
                       <button title="Password protection" onClick={()=>{tell('');protect(s)}}><KeyRound/>{s.protected?'Protected':'Password'}</button>
-                      <button title={shared?'Make private':'Enable link sharing'} onClick={async()=>{
-                        if(shared || s.protected || await ask('Anyone with the link, including previous recipients, will be able to view this screenshot. Continue?')) edit([s.id],{shared:!shared,expires:0})
+                      <button title={shared?'Copy share link':'Enable link sharing'} onClick={async()=>{
+                        if(shared) await run(()=>copyLink(s))
+                        else if(s.protected || await ask('Anyone with the link, including previous recipients, will be able to view this screenshot. Continue?')) edit([s.id],{shared:true,expires:0})
                       }}>{shared?<Link2/>:<Lock/>}{shared?'Shared':s.expires && s.expires<=now?'Expired':'Private'}</button>
                       {shared && <>
                         <button title="Copy image" onClick={()=>run(()=>copyImage(s))}><Copy/></button>
@@ -259,6 +272,7 @@ export default function Dashboard() {
                           <option disabled value="">{s.expires?'Until '+new Date(s.expires).toLocaleString():'Expiry'}</option>
                           <option value="0">Never</option><option value="1">1 hour</option><option value="24">1 day</option><option value="168">7 days</option>
                         </select></label>
+                        <button title="Make private" onClick={()=>run(()=>edit([s.id],{shared:false,expires:0}))}>Make private</button>
                       </>}
                     </div>}
                   </div>
