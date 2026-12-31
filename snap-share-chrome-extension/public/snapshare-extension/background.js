@@ -209,7 +209,14 @@ chrome.action.onClicked.addListener(async (tab) => {
   }
 
   try {
-    const image = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
+    // Older tabs and restricted pages may have no account tab.
+    const hidden = await chrome.tabs.sendMessage(tab.id, {type:'SNAPSHARE_HIDE_TAB'}).catch(()=>false);
+    let image;
+    try {
+      image = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
+    } finally {
+      if (hidden) void chrome.tabs.sendMessage(tab.id, {type:'SNAPSHARE_SHOW_TAB'}).catch(()=>{});
+    }
     if (typeof image !== 'string' || !image.startsWith('data:image/')) {
       throw new Error('Chrome returned no image data. Reload SnapShare and try again.');
     }
@@ -220,6 +227,9 @@ chrome.action.onClicked.addListener(async (tab) => {
       try {
         await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
         await chrome.tabs.sendMessage(tab.id, { type: 'SNAPSHARE_CAPTURE', image });
+        if (!hidden) {
+          void chrome.scripting.executeScript({target:{tabId:tab.id},files:['account-tab.js']}).catch(()=>{});
+        }
       } catch {
         await openEditor(tab, image);
       }
@@ -235,6 +245,12 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'SNAPSHARE_SESSION') {
+    fetch(new URL('/api/session', UPLOAD_ENDPOINT), {credentials:'include', cache:'no-store'})
+      .then(response => response.ok ? response.json() : null)
+      .then(session => sendResponse(session), () => sendResponse(null));
+    return true;
+  }
   if (message?.type === 'SNAPSHARE_PRESENCE_CHANGED') {
     void configurePresence();
     sendResponse({});
@@ -279,12 +295,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
+    id: 'snapshare-account-tab',
+    title: 'Show or hide SnapShare side tab',
+    contexts: ['action'],
+  });
+  chrome.contextMenus.create({
     id: 'snapshare-library',
     title: 'Sign in / My screenshots',
     contexts: ['action'],
   });
 });
-chrome.contextMenus.onClicked.addListener(({menuItemId}) => {
+chrome.contextMenus.onClicked.addListener(({menuItemId}, tab) => {
+  if (menuItemId === 'snapshare-account-tab' && tab?.id) {
+    chrome.scripting.executeScript({target:{tabId:tab.id},files:['account-tab.js']})
+      .catch(()=>markActionError(tab.id,'Open a regular website to show the SnapShare side tab.'));
+  }
   if (menuItemId === 'snapshare-library') {
     chrome.tabs.create({url: new URL('/dashboard', UPLOAD_ENDPOINT).href});
   }
