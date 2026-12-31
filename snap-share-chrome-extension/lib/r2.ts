@@ -68,18 +68,20 @@ export async function modify(user: string, update: (current: Library)=>void, del
   throw new Error('Concurrent edits. Retry.')
 }
 
-// A 96-bit public code hides the account prefix. The photo endpoint still
+// A 72-bit public code hides the account prefix. The photo endpoint still
 // checks the current library entry on every request, including password POSTs.
-export const validCode = /^[A-Za-z0-9_-]{16}$/
-export const shareCode = (id:string) => createHash('sha256').update(id).digest('base64url').slice(0,16)
+export const validCode = /^[A-Za-z0-9_-]{12}$/
+export const legacyCode = /^[A-Za-z0-9_-]{16}$/
+const previousCode = (id:string) => createHash('sha256').update(id).digest('base64url').slice(0,16)
+export const shareCode = (id:string) => previousCode(id).slice(0,12)
 const linkKey = (code:string) => 'links/'+code
 
 export async function resolveCode(code:string) {
-  if (!validCode.test(code)) return null
+  if (!validCode.test(code) && !legacyCode.test(code)) return null
   const response = await object('GET',linkKey(code))
   if (!response.ok) return null
   const id = await response.text()
-  return validId.test(id) && shareCode(id)===code ? id : null
+  return validId.test(id) && previousCode(id).startsWith(code) ? id : null
 }
 
 async function reserveCode(id:string) {
@@ -95,7 +97,7 @@ export async function shortenExisting(id:string) {
   const index=await library(id.slice(0,64))
   const shot=index.shots.find(s=>s.id===id)
   if (!shot || index.deleting) return null
-  if (shot.code) return shot.code
+  if (shot.code===shareCode(id)) return shot.code
   const code=shareCode(id)
   return await resolveCode(code)===id ? code : reserveCode(id)
 }
@@ -103,8 +105,9 @@ export async function shortenExisting(id:string) {
 const file = (id:string) => id.slice(0,64)+'/'+id.slice(64)+'.png'
 export const photo = (id:string) => object('GET',file(id))
 export async function removePhoto(id:string) {
-  const code=shareCode(id)
-  if (await resolveCode(code)===id) await object('DELETE',linkKey(code))
+  for (const code of [shareCode(id),previousCode(id)]) {
+    if (await resolveCode(code)===id) await object('DELETE',linkKey(code))
+  }
   await object('DELETE',file(id))
 }
 export const removeIndex = (user:string) => object('DELETE',user+'/index.json')

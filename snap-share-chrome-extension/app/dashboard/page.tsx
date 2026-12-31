@@ -132,7 +132,7 @@ export default function Dashboard() {
   }
   async function share(shot:Shot,native=false) {
     let code=shot.code
-    if (!code) {
+    if (code?.length!==12) {
       const response=await accountFetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({action:'link',id:shot.id})})
       if (!response.ok) throw new Error('Could not create a short link. Please retry.')

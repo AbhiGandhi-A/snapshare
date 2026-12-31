@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {edit,visible} from '../lib/library.ts'
@@ -101,7 +102,7 @@ test('short links use a stable URL-safe code and disappear on permanent deletion
   mockBucket(t)
   const id=await saveShot('user',Buffer.from('image'),true)
   const code=shareCode(id)
-  assert.match(code,/^[a-zA-Z0-9_-]{16}$/)
+  assert.match(code,/^[a-zA-Z0-9_-]{12}$/)
   assert.equal((await library(owner('user'))).shots[0].code,code)
   assert.equal(await resolveCode(code),id)
   assert.equal(await shortenExisting(id),code)
@@ -132,4 +133,21 @@ test('shortening refuses to overwrite a conflicting alias',async t=>{
   state.files.set(key,{body:'d'.repeat(96)})
   await assert.rejects(shortenExisting(id),/Share code unavailable/)
   assert.equal(state.files.get(key).body,'d'.repeat(96))
+})
+
+test('existing 16-character links resolve alongside the shorter alias until deletion',async t=>{
+  const state=mockBucket(t)
+  const user=owner('previous')
+  const id=user+'f'.repeat(32)
+  const old=createHash('sha256').update(id).digest('base64url').slice(0,16)
+  await modify(user,index=>index.shots.push({id,code:old,shared:true}))
+  const key=[...state.files.keys()][0].replace(user+'/index.json','links/'+old)
+  state.files.set(key,{body:id})
+  const code=await shortenExisting(await resolveCode(old))
+  assert.equal(code.length,12)
+  assert.equal(await resolveCode(code),id)
+  assert.equal(await resolveCode(old),id)
+  await removePhoto(id)
+  assert.equal(await resolveCode(old),null)
+  assert.equal(await resolveCode(code),null)
 })

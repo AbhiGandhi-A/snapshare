@@ -1,4 +1,4 @@
-import {validId,validCode,shortenExisting} from '@/lib/r2'
+import {validId,validCode,legacyCode,resolveCode,shortenExisting} from '@/lib/r2'
 import { notFound, redirect } from 'next/navigation'
 import SharedImage from '../i/[id]/shared-image'
 
@@ -8,8 +8,10 @@ export default async function ShortSharedImagePage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  if (validId.test(id)) {
-    const code=await shortenExisting(id)
+  if (validId.test(id) || legacyCode.test(id)) {
+    const original=validId.test(id) ? id : await resolveCode(id)
+    if (!original) notFound()
+    const code=await shortenExisting(original)
     if (!code) notFound()
     redirect('/'+code)
   }
