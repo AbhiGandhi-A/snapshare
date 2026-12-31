@@ -1,4 +1,4 @@
-importScripts('upload-handler.js','capture.js','panel.js');
+importScripts('upload-handler.js','capture.js','panel.js','updates.js');
 
 const FIREBASE_API_KEY = 'AIzaSyD6zGLOaLkd7gLUtK-yi0MXpuYkVCeCtNg';
 const FIREBASE_DATABASE_URL = 'https://snapsharee-default-rtdb.firebaseio.com';
