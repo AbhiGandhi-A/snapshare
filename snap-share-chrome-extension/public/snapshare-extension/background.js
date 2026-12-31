@@ -386,3 +386,11 @@ async function showLibrary(tab) {
     await markActionError(tab.id,'Open a regular page or the SnapShare editor to use your library.');
   }
 }
+
+chrome.runtime.onMessage.addListener((message,sender)=>{
+  if(message.type==='SNAPSHARE_RESUME_APP' && sender.url?.startsWith(chrome.runtime.getURL('app-access.html')+'#')) {
+    chrome.tabs.get(message.tabId).then(tab=>{
+      if(tab.active && tab.url?.startsWith('https://admin.shopify.com/')) void fullCapture(tab);
+    });
+  }
+});

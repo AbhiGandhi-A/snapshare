@@ -1,35 +1,25 @@
-// Runs in Chrome's isolated world. Only field geometry leaves the page.
-async function pageGeometry(position) {
-  const documentScroller=document.scrollingElement||document.documentElement;
-  let scroller=documentScroller;
-  if (location.hostname==='admin.shopify.com' || window!==top) {
-    const candidates=[documentScroller,...document.querySelectorAll('*')];
-    const containers=candidates.filter(el=>{
-      const style=getComputedStyle(el);
-      const rect=el.getBoundingClientRect();
-      return rect.width>100 && rect.height>100 && el.scrollHeight>el.clientHeight+50 &&
-        /(auto|scroll|hidden|clip)/.test(style.overflowY);
-    });
-    const internal=containers.filter(el=>{
-      if (el===documentScroller) return false;
-      const original=el.scrollTop;
-      el.scrollTop=1;
-      const movable=el.scrollTop>0;
-      el.scrollTop=original;
-      return movable;
-    }).sort((a,b)=>b.scrollHeight-a.scrollHeight)[0];
-    const docOverflow=getComputedStyle(documentScroller).overflowY;
-    if (internal && (docOverflow==='hidden' || internal.scrollHeight>=documentScroller.scrollHeight)) scroller=internal;
-  }
-  if (position) {
-    if (position.restore) {
-      if (scroller===documentScroller) window.scrollTo({left:position.x,top:position.y,behavior:'instant'});
-      else scroller.scrollTo({left:position.x,top:position.y,behavior:'instant'});
-      return;
+// Runs in the isolated world. Never inspect field values.
+async function pageGeometry(position,full) {
+  const doc=document.scrollingElement||document.documentElement;
+  const shopify=location.hostname==='admin.shopify.com';
+  const direct=window!==top && parent===top;
+  let scroller=doc;
+  if(full && (shopify||direct)) {
+    if(position) {
+      scroller=window.__snapPane;
+      if(!scroller?.isConnected) throw new Error('The app changed during capture.');
+    } else {
+      const panes=[...document.querySelectorAll('*')].filter(el=>
+        el!==doc && el.clientWidth>=innerWidth*0.45 && el.clientHeight>=innerHeight*0.35 &&
+        el.scrollHeight>el.clientHeight+1 && /auto|scroll/.test(getComputedStyle(el).overflowY));
+      scroller=panes.sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0]||doc;
+      window.__snapPane=scroller;
     }
-    if (document.getElementById('snapshare-host')) throw new Error('Close the crop editor first.');
-    if (scroller===documentScroller) window.scrollTo({left:position.x,top:position.y,behavior:'instant'});
-    else scroller.scrollTo({left:position.x,top:position.y,behavior:'instant'});
+  }
+  if(position) {
+    const target=scroller===doc?window:scroller;
+    target.scrollTo({left:position.x,top:position.y,behavior:'instant'});
+    if(position.restore) {delete window.__snapPane;return;}
     await new Promise(resolve=>setTimeout(resolve,180));
   }
   const masks = [];
@@ -47,50 +37,53 @@ async function pageGeometry(position) {
     for (const el of root.querySelectorAll('*')) if (el.shadowRoot) inspect(el.shadowRoot,x,y);
   }
   inspect(document,0,0);
-  const frameRects=[...document.querySelectorAll('iframe')].map(frame=>{
-    const rect=frame.getBoundingClientRect();
-    return {src:frame.src,left:rect.left,top:rect.top,width:rect.width,height:rect.height};
-  });
-  const x=scroller===documentScroller?scrollX:scroller.scrollLeft;
-  const y=scroller===documentScroller?scrollY:scroller.scrollTop;
-  return {masks,frameRects,x,y,width:innerWidth,height:innerHeight,
-    stepX:Math.min(scroller.clientWidth||innerWidth,innerWidth),stepY:Math.min(scroller.clientHeight||innerHeight,innerHeight),
-    totalWidth:scroller.scrollWidth,totalHeight:scroller.scrollHeight,editing:!!document.getElementById('snapshare-host'),
-    frameUrl:location.href,isFrame:window!==top,isShopifyAdmin:location.hostname==='admin.shopify.com'};
+  const frames=[];
+  if(full && shopify) for(const el of document.querySelectorAll('iframe')) {
+    const rect=el.getBoundingClientRect();
+    if(el.clientWidth<innerWidth*.45 || el.clientHeight<innerHeight*.35 || rect.right<=0 || rect.bottom<=0) continue;
+    try {
+      const url=new URL(el.src,location.href);
+      if(url.protocol==='https:') frames.push({origin:url.origin,left:rect.left+el.clientLeft,top:rect.top+el.clientTop,width:el.clientWidth,height:el.clientHeight});
+    } catch {}
+  }
+  const rect=scroller===doc?{left:0,top:0}:scroller.getBoundingClientRect();
+  const left=rect.left+scroller.clientLeft,topEdge=rect.top+scroller.clientTop;
+  const stepX=Math.min(scroller.clientWidth||innerWidth,innerWidth),stepY=Math.min(scroller.clientHeight||innerHeight,innerHeight);
+  return {masks,frames,shopify,direct,origin:location.origin,width:innerWidth,height:innerHeight,
+    x:scroller===doc?scrollX:scroller.scrollLeft,y:scroller===doc?scrollY:scroller.scrollTop,
+    left,topEdge,stepX,stepY,totalWidth:scroller.scrollWidth,totalHeight:scroller.scrollHeight,
+    editing:!!document.getElementById('snapshare-host')};
 }
 
-async function geometry(tab,position=null) {
-  const target=position?.frameId!==undefined?{tabId:tab.id,frameIds:[position.frameId]}:{tabId:tab.id,allFrames:true};
-  const frames=await chrome.scripting.executeScript({target,func:pageGeometry,args:[position]});
-  if (position?.frameId!==undefined) {
-    const result=frames[0]?.result;
-    if (result) result.frameRect=position.frameRect;
-    return result;
+function selectPane(frames) {
+  const main=frames.find(f=>f.frameId===0)?.result;
+  if(!main)return;
+  let selected={frameId:0,result:main},offset={left:0,top:0};
+  const app=main.shopify && main.frames.sort((a,b)=>b.width*b.height-a.width*a.height)[0];
+  if(app && !main.editing) {
+    const match=frames.find(f=>f.result?.direct && f.result.origin===app.origin &&
+      Math.abs(f.result.width-app.width)<3 && Math.abs(f.result.height-app.height)<3);
+    if(!match)return {...main,needsAccess:app.origin};
+    selected=match;
+    offset=app;
   }
-  const main=frames.find(frame=>frame.frameId===0)?.result;
-  let selected=main;
-  let selectedFrameId=0;
-  if (main?.isShopifyAdmin) {
-    const nested=frames.filter(frame=>frame.frameId!==0 && frame.result?.isFrame && frame.result.frameUrl)
-      .sort((a,b)=>b.result.totalHeight-a.result.totalHeight)[0];
-    if (nested?.result.totalHeight>nested?.result.height) {
-      selected=nested.result;
-      selectedFrameId=nested.frameId;
-    }
-  }
-  if (!selected) return;
-  const frameUrl=selected.frameUrl;
-  if (selectedFrameId && frameUrl && main?.frameRects) {
-    const url=new URL(frameUrl);
-    const exact=main.frameRects.find(frame=>frame.src===frameUrl);
-    const same=main.frameRects.find(frame=>{
-      try { const src=new URL(frame.src); return src.origin===url.origin && src.pathname===url.pathname; }
-      catch { return false; }
-    });
-    selected.frameRect=exact||same;
-  }
-  selected.frameId=selectedFrameId;
-  return selected;
+  return {...selected.result,frameId:selected.frameId,offset,viewportWidth:main.width,viewportHeight:main.height};
+}
+
+async function geometry(tab,position=null,full=false) {
+  const target=full && !position ? {tabId:tab.id,allFrames:true}:{tabId:tab.id,frameIds:[position?.frameId||0]};
+  const frames=await chrome.scripting.executeScript({target,func:pageGeometry,args:[position,full]});
+  if(!full)return frames[0]?.result;
+  if(!position)return selectPane(frames);
+  return frames[0]?.result;
+}
+
+async function requestAppAccess(tab,origin) {
+  const pattern=origin+'/*';
+  if(await chrome.permissions.contains({origins:[pattern]})) throw new Error('Could not locate the Shopify app. Reload the page and retry.');
+  const key='shopify:'+crypto.randomUUID();
+  await chrome.storage.session.set({[key]:{pattern,tabId:tab.id,windowId:tab.windowId}});
+  await chrome.tabs.create({windowId:tab.windowId,url:chrome.runtime.getURL('app-access.html')+'#'+key});
 }
 
 async function pngData(blob) {
@@ -114,7 +107,7 @@ async function captureFrame(tab,info) {
   const ctx=canvas.getContext('2d');
   const rect=info.frameRect;
   if (rect) {
-    const scaleX=bitmap.width/info.width,scaleY=bitmap.height/info.height;
+    const scaleX=bitmap.width/info.viewportWidth,scaleY=bitmap.height/info.viewportHeight;
     canvas.width=Math.round(rect.width*scaleX);
     canvas.height=Math.round(rect.height*scaleY);
     ctx.drawImage(bitmap,rect.left*scaleX,rect.top*scaleY,canvas.width,canvas.height,0,0,canvas.width,canvas.height);
@@ -129,10 +122,10 @@ async function captureFrame(tab,info) {
   return pngData(await canvas.convertToBlob());
 }
 
-function offsets(total,step) {
+function offsets(total,step,stride=step) {
   const last=Math.max(0,total-step);
   const points=[];
-  for(let i=0;i<last;i+=step) points.push(i);
+  for(let i=0;i<last;i+=stride) points.push(i);
   points.push(last);
   return points;
 }
@@ -143,17 +136,29 @@ async function fullCapture(tab) {
   stitching=true;
   let original,hidden;
   try {
-    original=await geometry(tab);
+    const shopify=tab.url?.startsWith('https://admin.shopify.com/') || (!tab.url && (await geometry(tab))?.shopify);
+    original=await geometry(tab,null,!!shopify);
+    if(original?.needsAccess) {
+      await requestAppAccess(tab,original.needsAccess);
+      return;
+    }
     if (!original || original.editing) throw new Error('Close the crop editor first.');
     const {totalWidth:w,totalHeight:h,stepX,stepY}=original;
     if (Math.ceil(w/stepX)*Math.ceil(h/stepY)>48) throw new Error('Page too large. Zoom out and try again.');
-    const xs=offsets(w,stepX), ys=offsets(h,stepY);
+    const xs=offsets(w,stepX), ys=offsets(h,stepY,shopify?Math.max(1,Math.floor(stepY*.8)):stepY);
+    if(xs.length*ys.length>48) throw new Error('Page too large. Zoom out and try again.');
     hidden=await chrome.tabs.sendMessage(tab.id,{type:'SNAPSHARE_HIDE_TAB'}).catch(()=>false);
     let canvas,scaleX,scaleY,count=0;
     for (const y of ys) for (const x of xs) {
       if (count++) await new Promise(resolve=>setTimeout(resolve,400));
       await chrome.action.setBadgeText({tabId:tab.id,text:String(count)});
-      const info=await geometry(tab,{x,y,frameId:original.frameId,frameRect:original.frameRect});
+      const info=await geometry(tab,{x,y,frameId:original.frameId},!!shopify);
+      if(info && shopify) {
+        info.frameRect={left:original.offset.left+info.left,top:original.offset.top+info.topEdge,width:stepX,height:stepY};
+        info.masks=info.masks.map(([mx,my,w,h])=>[mx-info.left,my-info.topEdge,w,h]);
+        info.viewportWidth=original.viewportWidth;
+        info.viewportHeight=original.viewportHeight;
+      }
       if (!info || Math.abs(info.x-x)>1 || Math.abs(info.y-y)>1 || info.width!==original.width || info.height!==original.height) {
         throw new Error('Page moved or resized during capture.');
       }
@@ -161,15 +166,16 @@ async function fullCapture(tab) {
       const bitmap=await createImageBitmap(await (await fetch(data)).blob());
       try {
         if (!canvas) {
-          scaleX=bitmap.width/info.width;
-          scaleY=bitmap.height/info.height;
+          scaleX=bitmap.width/(shopify?stepX:info.width);
+          scaleY=bitmap.height/(shopify?stepY:info.height);
           const width=Math.round(w*scaleX),height=Math.round(h*scaleY);
           if (width*height>48000000 || Math.max(width,height)>32000) throw new Error('Page too large. Zoom out and try again.');
           canvas=new OffscreenCanvas(width,height);
         }
         const dx=Math.round(info.x*scaleX),dy=Math.round(info.y*scaleY);
         const sw=Math.round(stepX*scaleX),sh=Math.round(stepY*scaleY);
-        canvas.getContext('2d').drawImage(bitmap,0,0,sw,sh,dx,dy,sw,sh);
+        const skip=shopify && y ? Math.max(0,Math.round((ys[ys.indexOf(y)-1]+stepY)*scaleY)-dy) : 0;
+        canvas.getContext('2d').drawImage(bitmap,0,skip,sw,sh-skip,dx,dy+skip,sw,sh-skip);
       } finally { bitmap.close(); }
     }
     const blob=await canvas.convertToBlob();
@@ -181,7 +187,7 @@ async function fullCapture(tab) {
     void track('capture_failed');
     await reportCaptureError(tab,error.message || 'Full page capture unavailable.');
   } finally {
-    if(original && !original.editing) await geometry(tab,{x:original.x,y:original.y,restore:true,frameId:original.frameId,frameRect:original.frameRect}).catch(()=>{});
+    if(original && !original.editing && !original.needsAccess) await geometry(tab,{x:original.x,y:original.y,restore:true,frameId:original.frameId},!!original.offset).catch(()=>{});
     if(hidden) void chrome.tabs.sendMessage(tab.id,{type:'SNAPSHARE_SHOW_TAB'}).catch(()=>{});
     stitching=false;
   }
