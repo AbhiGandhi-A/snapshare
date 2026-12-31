@@ -7,6 +7,14 @@
         ".validate": "!newData.exists() || (newData.hasChildren(['lastSeen']) && newData.child('lastSeen').isNumber())"
       }
     },
+    "analytics": {
+      ".read": false,
+      ".write": false
+    },
+    "admin": {
+      ".read": false,
+      ".write": false
+    },
     "$other": {
       ".read": false,
       ".write": false

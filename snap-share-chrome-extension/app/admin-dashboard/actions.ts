@@ -3,7 +3,8 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
-import { configured, redis } from '@/lib/metrics'
+import { configured } from '@/lib/metrics'
+import { firebaseDatabase } from '@/lib/firebase-admin'
 
 const path = '/admin-dashboard'
 const cookie = 'snap_admin'
@@ -15,16 +16,18 @@ export async function login(data: FormData) {
   const jar = await cookies()
   let error = 'invalid'
   try {
-    const limit = 'ss:login:' + Math.floor(Date.now() / 300000)
-    const [attempt] = await redis(['INCR', limit], ['EXPIRE', limit, 300])
-    if (Number(attempt) > 15) error = 'limit'
+    const bucket = Math.floor(Date.now() / 300000)
+    const rateRef = firebaseDatabase().ref(`admin/loginRate/${bucket}`)
+    const result = await rateRef.transaction(value => (typeof value === 'number' ? value : 0) + 1)
+    const attempt = Number(result.snapshot.val())
+    if (attempt > 15) error = 'limit'
     else if (data.get('username') === 'abhi' && password.length <= 128) {
       const key = await new Promise<Buffer>((resolve, reject) =>
         scrypt(password, 'SnapShare-7cad4684e27d4563', 64, {N: 131072, maxmem: 256*1024*1024},
           (err, result) => err ? reject(err) : resolve(result)))
       if (timingSafeEqual(key, Buffer.from(hash, 'hex'))) {
         const token = randomUUID()
-        await redis(['SET', 'ss:session:' + token, '1', 'EX', 14400])
+        await firebaseDatabase().ref(`admin/sessions/${token}`).set({expiresAt: Date.now() + 14400000})
         jar.set(cookie, token, {httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path, maxAge: 14400})
         error = ''
       }
@@ -36,14 +39,18 @@ export async function login(data: FormData) {
 export async function authenticated() {
   const token = (await cookies()).get(cookie)?.value
   if (!token || !configured) return false
-  const [exists] = await redis(['EXISTS', 'ss:session:' + token])
-  return exists === 1
+  const sessionRef = firebaseDatabase().ref(`admin/sessions/${token}`)
+  const snapshot = await sessionRef.get()
+  const session = snapshot.val() as {expiresAt?: number} | null
+  if (session && typeof session.expiresAt === 'number' && session.expiresAt > Date.now()) return true
+  if (snapshot.exists()) await sessionRef.remove()
+  return false
 }
 
 export async function logout() {
   const jar = await cookies()
   const token = jar.get(cookie)?.value
   jar.set(cookie, '', {path, maxAge: 0})
-  if (token) await redis(['DEL', 'ss:session:' + token]).catch(() => {})
+  if (token) await firebaseDatabase().ref(`admin/sessions/${token}`).remove().catch(() => {})
   redirect(path)
 }

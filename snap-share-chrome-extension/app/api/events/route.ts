@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { configured, dayKey, events, redis } from '@/lib/metrics'
+import { configured, dayKey, events, incrementEvent, incrementEventRate, pruneAnalytics } from '@/lib/metrics'
 
 export async function POST(request: Request) {
   if (!configured) return new Response(null, {status: 503})
@@ -16,14 +16,14 @@ export async function POST(request: Request) {
 
   const user = createHash('sha256').update(id).digest('hex')
   const date = dayKey()
-  const key = 'ss:events:' + date
-  const ttl = 32 * 86400
   try {
-    const limit = 'ss:rate:' + user
-    const [requests] = await redis(['INCR', limit], ['EXPIRE', limit, 60, 'NX'])
-    if (Number(requests) > 120) return new Response(null, {status: 429})
-    await redis(['HINCRBY', key, event, 1], ['EXPIRE', key, ttl])
-  } catch {
+    await incrementEventRate(user, 120, 60)
+    await incrementEvent(date, event)
+    await pruneAnalytics()
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Rate limit exceeded') {
+      return new Response(null, {status: 429})
+    }
     return new Response(null, {status: 503})
   }
   const secret = process.env.GA_API_SECRET
