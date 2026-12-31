@@ -4,7 +4,7 @@ import {accountFetch, accountNavigate, panelHash, ask} from '@/lib/panel-client'
 
 import {useState,useEffect,useRef} from 'react'
 import {KeyRound,Camera,Images,Star,Link2,Trash2,Settings,LogOut,Upload,Download,Lock,Copy,Folder,
-  Pencil,Clock,RotateCcw,Share2,X,Search,HardDrive,LoaderCircle,RefreshCw} from 'lucide-react'
+  Pencil,Clock,RotateCcw,X,Search,HardDrive,LoaderCircle,RefreshCw} from 'lucide-react'
 import {visible,type Shot} from '@/lib/library'
 
 type Profile = {name:string,email:string,avatar:string,password:boolean,shots:Shot[]}
@@ -130,18 +130,13 @@ export default function Dashboard() {
     await load()
     tell('Saved privately')
   }
-  async function share(shot:Shot,native=false) {
-    let code=shot.code
-    if (code?.length!==12) {
-      const response=await accountFetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action:'link',id:shot.id})})
-      if (!response.ok) throw new Error('Could not create a short link. Please retry.')
-      code=(await response.json()).code
-    }
-    if (!code) throw new Error('Screenshot unavailable.')
-    const url = location.origin+'/'+code
-    if (native && navigator.share) await navigator.share({url,title:shot.name})
-    else {await navigator.clipboard.writeText(url);tell('Link copied')}
+  async function copyImage(shot:Shot) {
+    const response=await accountFetch(image(shot))
+    if (!response.ok) throw new Error('Image unavailable.')
+    const blob=await response.blob()
+    if (!navigator.clipboard?.write || typeof ClipboardItem==='undefined') throw new Error('Image copy unavailable.')
+    await navigator.clipboard.write([new ClipboardItem({'image/png':blob})])
+    tell('Image copied')
   }
 
   if (!account) return <main className="account grid min-h-dvh place-items-center p-6">
@@ -259,8 +254,7 @@ export default function Dashboard() {
                         if(shared || s.protected || await ask('Anyone with the link, including previous recipients, will be able to view this screenshot. Continue?')) edit([s.id],{shared:!shared,expires:0})
                       }}>{shared?<Link2/>:<Lock/>}{shared?'Shared':s.expires && s.expires<=now?'Expired':'Private'}</button>
                       {shared && <>
-                        <button title="Copy link" onClick={()=>run(()=>share(s))}><Copy/></button>
-                        <button title="Share" onClick={()=>run(()=>share(s,true))}><Share2/></button>
+                        <button title="Copy image" onClick={()=>run(()=>copyImage(s))}><Copy/></button>
                         <label className="flex items-center gap-1"><Clock/><select aria-label="Link expiration" value="" onChange={e=>edit([s.id],{expires:+e.target.value?Date.now()+(+e.target.value)*3600000:0})}>
                           <option disabled value="">{s.expires?'Until '+new Date(s.expires).toLocaleString():'Expiry'}</option>
                           <option value="0">Never</option><option value="1">1 hour</option><option value="24">1 day</option><option value="168">7 days</option>
