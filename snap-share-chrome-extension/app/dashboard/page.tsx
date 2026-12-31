@@ -255,7 +255,7 @@ export default function Dashboard() {
                       }}>{shared?<Link2/>:<Lock/>}{shared?'Shared':s.expires && s.expires<=now?'Expired':'Private'}</button>
                       {shared && <>
                         <button title="Copy image" onClick={()=>run(()=>copyImage(s))}><Copy/></button>
-                        <label className="flex items-center gap-1"><Clock/><select aria-label="Link expiration" value="" onChange={e=>edit([s.id],{expires:+e.target.value?Date.now()+(+e.target.value)*3600000:0})}>
+                        <label className="expiry-control"><Clock/><select aria-label="Link expiration" value="" onChange={e=>edit([s.id],{expires:+e.target.value?Date.now()+(+e.target.value)*3600000:0})}>
                           <option disabled value="">{s.expires?'Until '+new Date(s.expires).toLocaleString():'Expiry'}</option>
                           <option value="0">Never</option><option value="1">1 hour</option><option value="24">1 day</option><option value="168">7 days</option>
                         </select></label>
