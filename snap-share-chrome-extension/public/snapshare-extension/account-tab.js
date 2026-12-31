@@ -4,6 +4,7 @@
     return;
   }
   const host = document.createElement('div');
+  host.setAttribute('data-snapshare-account','');
   const shadow = host.attachShadow({mode:'closed'});
   shadow.innerHTML = `
     <style>
