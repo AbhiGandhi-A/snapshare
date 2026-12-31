@@ -1,5 +1,7 @@
 'use client'
 
+import {accountFetch, accountNavigate, panelHash} from '@/lib/panel-client'
+
 import {useEffect,useState} from 'react'
 import {Camera,ArrowRight,Eye,EyeOff,LoaderCircle} from 'lucide-react'
 import {initializeAuth,inMemoryPersistence,browserPopupRedirectResolver,signInWithPopup,GoogleAuthProvider,
@@ -17,10 +19,11 @@ export default function Login() {
   const [busy,setBusy] = useState(false)
   const [message,setMessage] = useState('')
   useEffect(()=>{
+    if (panelHash()) document.body.classList.add('ss-panel')
     if (location.search==='?register') setMode('register')
-    fetch('/api/session').then(r=>r.json()).then(data=>{
-      if (data.signedIn) location.replace('/dashboard')
-    }).catch(()=>{})
+    accountFetch('/api/session').then(r=>r.json()).then(data=>{
+      if (data.signedIn) accountNavigate('/dashboard')
+    }).catch(error=>setMessage(error.message))
   },[])
 
   async function submit(google=false) {
@@ -41,10 +44,10 @@ export default function Login() {
         setMessage('Check your inbox. Verify your email, then sign in here.')
         return
       }
-      const response = await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},
+      const response = await accountFetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({token:await user.getIdToken(),remember})})
       if (!response.ok) return setMessage('Could not start a session. Check the Firebase server configuration.')
-      location.replace('/dashboard')
+      accountNavigate('/dashboard')
     } catch (error) {
       const code = (error as {code?:string}).code || ''
       const messages:Record<string,string> = {
@@ -67,7 +70,7 @@ export default function Login() {
   const register = mode==='register'
   return <main className="account grid min-h-dvh place-items-center p-5">
     <section className="surface w-full max-w-sm p-7">
-      <a className="flex items-center gap-2 font-semibold" href="/"><span className="brand-mark"><Camera size={16}/></span> SnapShare</a>
+      <a className="flex items-center gap-2 font-semibold" onClick={event=>{if(panelHash()) event.preventDefault()}} href="/"><span className="brand-mark"><Camera size={16}/></span> SnapShare</a>
       <h1 className="mt-7 text-2xl font-semibold tracking-tight">{titles[mode]}</h1>
       <p className="my-3 text-slate-400">{reset?'We’ll email you a reset link.':'Keep your screenshots together across devices.'}</p>
       <form onSubmit={e=>{e.preventDefault();void submit()}}>

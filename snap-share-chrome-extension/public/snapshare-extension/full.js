@@ -20,7 +20,10 @@ async function preview() {
       if (image.length>5592430) {statusLine.textContent='Sharing is limited to 4 MB. Save PNG instead.';return;}
       button.disabled=true;
       try {
-        const result=await chrome.runtime.sendMessage({type:'SNAPSHARE_UPLOAD',dataUrl:image,protect:id==='protect'});
+        const result=await chrome.runtime.sendMessage({type:'SNAPSHARE_UPLOAD',dataUrl:image,protect:id==='protect',inPanel:!!window.__snapshareOpenAccount});
+        if (id==='protect' && result.url && window.__snapshareOpenAccount) {
+          await window.__snapshareOpenAccount('/dashboard?protect='+new URL(result.url).pathname.slice(1));
+        }
         statusLine.textContent=result.error || 'Upload complete';
       } catch {statusLine.textContent='Upload unavailable.'}
       finally {button.disabled=false;}

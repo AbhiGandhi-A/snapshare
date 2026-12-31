@@ -41,7 +41,7 @@ const sections = [
     title: 'Permissions',
     paragraphs: [
       "After you use the extension on a regular website, a content script displays the SnapShare account shortcut on the right edge. Opening it checks your sign-in status with SnapShare without sending the page address or contents.",
-      'SnapShare uses activeTab and scripting to capture the visible active tab and show the selection and annotation interface after you click the extension. It uses clipboardWrite only when you choose Copy. Chrome storage holds a random identifier only when you enable usage statistics.',
+      'SnapShare uses activeTab and scripting to capture the visible active tab and show the selection and annotation interface after you click the extension. It uses clipboardWrite only when you choose Copy. Chrome session storage temporarily associates the account dialog with its tab. The extension accepts account requests from the SnapShare website in that dialog. The usage statistics identifier is stored only when you opt in.',
     ],
   },
   {

@@ -1,5 +1,7 @@
 'use client'
 
+import {accountFetch, accountNavigate, panelHash, ask} from '@/lib/panel-client'
+
 import {useState,useEffect,useRef} from 'react'
 import {KeyRound,Camera,Images,Star,Link2,Trash2,Settings,LogOut,Upload,Download,Lock,Copy,Folder,
   Pencil,Clock,RotateCcw,Share2,X,Search,HardDrive,LoaderCircle,RefreshCw} from 'lucide-react'
@@ -10,6 +12,32 @@ const tabs = {Screenshots:Images,Favorites:Star,Shared:Link2,Trash:Trash2,Settin
 type Tab = keyof typeof tabs
 const size = (n:number) => n<1048576 ? Math.ceil(n/1024)+' KB' : (n/1048576).toFixed(1)+' MB'
 const image = (shot:Shot) => '/api/photo?id='+shot.id
+
+function ShotImage({shot,className}:{shot:Shot,className:string}) {
+  const ref=useRef<HTMLImageElement>(null)
+  const [src,setSrc]=useState('')
+  useEffect(()=>{
+    const node=ref.current
+    if (!panelHash() || !node) return
+    let disposed=false
+    let url=''
+    const observer=new IntersectionObserver(entries=>{
+      if (!entries.some(entry=>entry.isIntersecting)) return
+      observer.disconnect()
+      accountFetch(image(shot)).then(async response=>{
+        if (!response.ok) return
+        const blob=await response.blob()
+        if (!disposed) {
+          url=URL.createObjectURL(blob)
+          setSrc(url)
+        }
+      }).catch(()=>{})
+    })
+    observer.observe(node)
+    return ()=>{disposed=true;observer.disconnect();if(url)URL.revokeObjectURL(url)}
+  },[shot.id])
+  return <img ref={ref} loading="lazy" className={className} alt={shot.name} src={panelHash() ? src||undefined : image(shot)}/>
+}
 
 export default function Dashboard() {
   const [account,setAccount] = useState<Profile>()
@@ -35,20 +63,21 @@ export default function Dashboard() {
     const params = new URLSearchParams(location.search)
     const item = account.shots.find(s=>!s.trashed && s.id===(params.get('protect')||params.get('view')))
     if (!item) return
-    history.replaceState(null,'','/dashboard')
+    history.replaceState(null,'','/dashboard'+panelHash())
     if (params.has('protect')) protect(item)
     else {show(item);dialog.current?.showModal()}
   },[account])
 
   async function load() {
-    const response = await fetch('/api/account',{cache:'no-store'})
-    if (response.status===401) return location.replace('/login')
+    const response = await accountFetch('/api/account',{cache:'no-store'})
+    if (response.status===401) return accountNavigate('/login')
     if (!response.ok) throw new Error('Could not open your library. Check the R2 configuration or retry.')
     setAccount(await response.json())
     tick(Date.now())
   }
 
   useEffect(()=>{
+    if (panelHash()) document.body.classList.add('ss-panel')
     const refresh = ()=>load().catch(error=>tell(error.message))
     refresh()
     window.addEventListener('focus',refresh)
@@ -63,14 +92,14 @@ export default function Dashboard() {
     finally {setBusy(false)}
   }
   async function logout() {
-    if (!(await fetch('/api/session',{method:'DELETE'})).ok) throw new Error('Could not sign out.')
-    location.replace('/')
+    if (!(await accountFetch('/api/session',{method:'DELETE'})).ok) throw new Error('Could not sign out.')
+    accountNavigate(panelHash()?'/login':'/')
   }
   async function change(action:string,data:object={}) {
-    const response = await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},
+    const response = await accountFetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({action,...data})})
     if (response.status===428) throw new Error('Sign out and sign back in before deleting your account.')
-    if (response.status===401) return location.replace('/login')
+    if (response.status===401) return accountNavigate('/login')
     if (!response.ok) throw new Error('Could not save changes. Please retry.')
     if (action==='deleteAccount') return logout()
     select([])
@@ -80,20 +109,20 @@ export default function Dashboard() {
   function edit(ids:string[],changes:Partial<Shot>) {
     void run(()=>change('edit',{ids,changes}))
   }
-  function move(ids:string[],current='') {
-    const folder = prompt('Folder name · Leave blank to remove from folder',current)
+  async function move(ids:string[],current='') {
+    const folder = await ask('Folder name · Leave blank to remove from folder',current)
     if (folder!==null) edit(ids,{folder})
   }
-  function remove(ids:string[]) {
+  async function remove(ids:string[]) {
     if (tab!=='Trash') return edit(ids,{trashed:true})
-    if (confirm('Permanently delete these screenshots?')) void run(()=>change('purge',{ids}))
+    if (await ask('Permanently delete these screenshots?')) void run(()=>change('purge',{ids}))
   }
   function navigate(next:Tab) {
     setTab(next);select([]);setQuery('');setFolder('');setLarge('');setDays(0);tell('')
   }
   async function upload(file:File) {
     if (file.size>4194304) throw new Error('Choose a PNG up to 4 MB.')
-    const result = await fetch('/api/upload',{method:'POST',headers:{'Content-Type':'image/png','X-Snap-Private':'1'},body:file})
+    const result = await accountFetch('/api/upload',{method:'POST',headers:{'Content-Type':'image/png','X-Snap-Private':'1'},body:file})
     if (!result.ok) throw new Error((await result.json()).error || 'Upload failed')
     navigate('Screenshots')
     await load()
@@ -118,7 +147,7 @@ export default function Dashboard() {
   return <main className="account min-h-dvh">
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-9">
       <header className="flex flex-wrap items-center gap-3 border-b border-border pb-5">
-        <a href="/" className="mr-auto flex items-center gap-2 text-lg font-semibold"><span className="brand-mark"><Camera/></span>SnapShare</a>
+        <a onClick={event=>{if(panelHash()) event.preventDefault()}} href="/" className="mr-auto flex items-center gap-2 text-lg font-semibold"><span className="brand-mark"><Camera/></span>SnapShare</a>
         <button className="plain max-w-52" onClick={()=>navigate('Settings')}>
           {account.avatar && <img referrerPolicy="no-referrer" alt="" className="size-7 rounded-full object-cover" src={account.avatar}/>}
           <span className="truncate">{account.name||account.email}</span>
@@ -132,7 +161,7 @@ export default function Dashboard() {
           </nav>
           <div className="mt-5 grid gap-2 text-xs text-slate-400">
             <span className="flex items-center gap-2"><HardDrive/>{size(shots.reduce((n,s)=>n+s.bytes,0))} used</span>
-            <span>{active.length} screenshots · {active.filter(s=>s.favorite).length} favorites</span>
+            <span>{active.length} screenshot{active.length===1?'':'s'} · {active.filter(s=>s.favorite).length} favorites</span>
           </div>
         </aside>
         <section className="min-w-0">
@@ -161,8 +190,8 @@ export default function Dashboard() {
               await sendPasswordResetEmail(getAuth(firebaseClient),account.email)
               tell('Check your email to change your password.')
             })}>Email password reset link</button>}
-            <button type="button" disabled={busy} className="danger" onClick={()=>{
-              if(confirm('Delete your account and all screenshots permanently?')) void run(()=>change('deleteAccount'))
+            <button type="button" disabled={busy} className="danger" onClick={async()=>{
+              if(await ask('Delete your account and all screenshots permanently?')) void run(()=>change('deleteAccount'))
             }}><Trash2/>Delete account</button>
           </form>:<>
             <div className="mb-5 flex flex-wrap items-center gap-2">
@@ -187,7 +216,7 @@ export default function Dashboard() {
                 const shared=visible(s,now)
                 return <article className="surface min-w-0 overflow-hidden" key={s.id}>
                   <div className="relative">
-                    <button className="preview" onClick={()=>{show(s);dialog.current?.showModal()}}><img loading="lazy" alt={s.name} src={image(s)} className="size-full object-contain"/></button>
+                    <button className="preview" onClick={()=>{show(s);dialog.current?.showModal()}}><ShotImage shot={s} className="size-full object-contain"/></button>
                     <input type="checkbox" className="absolute top-3 left-3 size-4" aria-label={'Select '+s.name} checked={ids.includes(s.id)} onChange={()=>select(ids.includes(s.id)?ids.filter(id=>id!==s.id):[...ids,s.id])}/>
                     {!trash && <button title="Favorite" aria-pressed={s.favorite} className="absolute top-2 right-2" onClick={()=>edit([s.id],{favorite:!s.favorite})}><Star fill={s.favorite?'currentColor':'none'}/></button>}
                   </div>
@@ -196,16 +225,28 @@ export default function Dashboard() {
                     <p className="truncate text-xs text-slate-400">{new Date(s.created).toLocaleDateString()} · {size(s.bytes)} {s.folder && ' · '+s.folder}</p>
                     <div className="flex flex-wrap gap-1">
                       {trash?<button onClick={()=>edit([s.id],{trashed:false})}><RotateCcw/>Restore</button>:<>
-                        <button title="Rename" onClick={()=>{const name=prompt('Screenshot name',s.name);if(name) edit([s.id],{name})}}><Pencil/></button>
+                        <button title="Rename" onClick={async()=>{const name=await ask('Screenshot name',s.name);if(name) edit([s.id],{name})}}><Pencil/></button>
                         <button title="Move to folder" onClick={()=>move([s.id],s.folder)}><Folder/></button>
                       </>}
-                      <a className="icon" title="Download PNG" href={image(s)} download={s.name+'.png'}><Download/></a>
+                      <a className="icon" title="Download PNG" href={image(s)} onClick={event=>{
+                        if (!panelHash()) return
+                        event.preventDefault()
+                        void run(async()=>{
+                          const response=await accountFetch(image(s))
+                          if (!response.ok) throw new Error('Download unavailable.')
+                          const link=document.createElement('a')
+                          link.href=URL.createObjectURL(await response.blob())
+                          link.download=s.name+'.png'
+                          link.click()
+                          setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+                        })
+                      }} download={s.name+'.png'}><Download/></a>
                       <button title={trash?'Delete forever':'Move to trash'} onClick={()=>remove([s.id])}><Trash2/></button>
                     </div>
                     {!trash && <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2">
                       <button title="Password protection" onClick={()=>{tell('');protect(s)}}><KeyRound/>{s.protected?'Protected':'Password'}</button>
-                      <button title={shared?'Make private':'Enable link sharing'} onClick={()=>{
-                        if(shared || s.protected || confirm('Anyone with the link, including previous recipients, will be able to view this screenshot. Continue?')) edit([s.id],{shared:!shared,expires:0})
+                      <button title={shared?'Make private':'Enable link sharing'} onClick={async()=>{
+                        if(shared || s.protected || await ask('Anyone with the link, including previous recipients, will be able to view this screenshot. Continue?')) edit([s.id],{shared:!shared,expires:0})
                       }}>{shared?<Link2/>:<Lock/>}{shared?'Shared':s.expires && s.expires<=now?'Expired':'Private'}</button>
                       {shared && <>
                         <button title="Copy link" onClick={()=>run(()=>share(s))}><Copy/></button>
@@ -250,7 +291,7 @@ export default function Dashboard() {
     </dialog>
     <dialog className="m-auto max-w-[96vw] rounded-xl bg-black p-3 backdrop:bg-black/85" ref={dialog} onClose={()=>show(undefined)}>
       <button className="absolute top-4 right-4" aria-label="Close preview" onClick={()=>dialog.current?.close()}><X/></button>
-      {preview && <img src={image(preview)} className="max-h-[88vh] object-contain" alt={preview.name}/>}
+      {preview && <ShotImage shot={preview} className="max-h-[88vh] min-h-20 object-contain"/>}
     </dialog>
   </main>
 }

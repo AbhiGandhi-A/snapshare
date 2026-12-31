@@ -65,12 +65,16 @@
       reader.readAsDataURL(blob);
     });
     const result = await new Promise((resolve,reject)=>{
-      chrome.runtime.sendMessage({type:'SNAPSHARE_UPLOAD',dataUrl,protect},response=>{
+      chrome.runtime.sendMessage({type:'SNAPSHARE_UPLOAD',dataUrl,protect,inPanel:!!window.__snapshareOpenAccount},response=>{
         if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
         else resolve(response);
       });
     });
     if (!result?.url) throw new Error(result?.error || 'No share link returned');
+    if (protect && window.__snapshareOpenAccount) {
+      await window.__snapshareOpenAccount('/dashboard?protect='+new URL(result.url).pathname.slice(1));
+      return;
+    }
     if (host.isConnected) close();
   };
   const past = [], future = [];
@@ -270,6 +274,10 @@
       }
       status.remove();
       start(response.image);
+      // The editor and account tab share a stacking level. Mount the tab last.
+      const script = document.createElement('script');
+      script.src = chrome.runtime.getURL('account-tab.js');
+      document.head.append(script);
     });
   }
 })();

@@ -1,4 +1,4 @@
-importScripts('upload-handler.js','capture.js');
+importScripts('upload-handler.js','capture.js','panel.js');
 
 const FIREBASE_API_KEY = 'AIzaSyD6zGLOaLkd7gLUtK-yi0MXpuYkVCeCtNg';
 const FIREBASE_DATABASE_URL = 'https://snapsharee-default-rtdb.firebaseio.com';
@@ -275,6 +275,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type !== 'SNAPSHARE_UPLOAD' || typeof message.dataUrl !== 'string') return false;
   uploadImage(message.dataUrl,message.protect===true).then(async (result) => {
     void track('upload');
+    if (message.protect && message.inPanel) {
+      sendResponse(result);
+      return;
+    }
     try {
       if (Number.isInteger(sender.tab?.id)) {
         await chrome.tabs.sendMessage(sender.tab.id, { type: 'SNAPSHARE_CLOSE' });
@@ -322,14 +326,14 @@ chrome.contextMenus.onClicked.addListener(({menuItemId}, tab) => {
       .catch(()=>markActionError(tab.id,'Open a regular website to show the SnapShare side tab.'));
   }
   if (menuItemId === 'snapshare-library') {
-    chrome.tabs.create({url: new URL('/dashboard', UPLOAD_ENDPOINT).href});
+    void showLibrary(tab);
   }
 });
 
 chrome.commands.onCommand.addListener(async (command,tab)=>{
   const current=tab || (await chrome.tabs.query({active:true,lastFocusedWindow:true}))[0];
   if (command==='full-page') await fullCapture(current);
-  if (command==='library') await chrome.tabs.create({url:new URL('/dashboard',UPLOAD_ENDPOINT).href});
+  if (command==='library') await showLibrary(current);
 });
 
 async function recentShots() {
@@ -352,4 +356,20 @@ async function recentShots() {
     } catch { /* The dashboard link remains usable without a thumbnail. */ }
     return item;
   }));
+}
+
+async function showLibrary(tab) {
+  if (!tab?.id) return;
+  try {
+    if (tab.url?.startsWith(chrome.runtime.getURL(''))) {
+      await chrome.runtime.sendMessage({type:'SNAPSHARE_OPEN_PANEL',tabId:tab.id});
+      return;
+    }
+    const target={tabId:tab.id};
+    const [loaded]=await chrome.scripting.executeScript({target,func:()=>!!window.__snapshareOpenAccount});
+    if (!loaded.result) await chrome.scripting.executeScript({target,files:['account-tab.js']});
+    await chrome.tabs.sendMessage(tab.id,{type:'SNAPSHARE_OPEN_PANEL'});
+  } catch {
+    await markActionError(tab.id,'Open a regular page or the SnapShare editor to use your library.');
+  }
 }

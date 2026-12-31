@@ -3,8 +3,8 @@
 <style>body{color-scheme:dark;background:#101217;color:white;font:16px/1.6 system-ui;max-width:480px;margin:10vh auto;padding:24px}</style>
 <h1>SnapShare settings</h1>
 <p>Capture: Alt+Shift+S · Full page: Alt+Shift+F · Library: Alt+Shift+L. Customize in chrome://extensions/shortcuts.</p>
-<p><a style="color:#a9c3ff" href="https://snapshare-rouge.vercel.app/dashboard" target="_blank" rel="noopener">Sign in / My screenshots ↗</a></p>
-<p>Sign in on the website in this Chrome profile. Share creates a public link and saves new uploads to your library when signed in. Copy and Download stay local.</p>
+<p><button id="library" style="padding:10px 16px;border:1px solid #507ac9;border-radius:9px;background:#263e70;color:white;cursor:pointer">Sign in / My screenshots</button></p>
+<p>Sign in here or on the website in this Chrome profile. Share creates a public link and saves new uploads to your library when signed in. Copy and Download stay local.</p>
 <label><input type="checkbox" disabled id="analytics"> Share usage statistics</label>
 <p>Send capture, copy, download, upload and failure events with a random installation ID to SnapShare. SnapShare may forward events with a pseudonymous ID to Google Analytics. No screenshots, page addresses or clipboard contents are included in statistics. Turn this off to stop reporting and remove your local ID.</p>
-<script src="options.js"></script></html>
+<script src="account-tab.js"></script><script src="options.js"></script></html>

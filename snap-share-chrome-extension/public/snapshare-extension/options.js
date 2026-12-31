@@ -19,3 +19,5 @@ toggle.onchange = async () => {
     toggle.disabled = false;
   }
 };
+
+document.querySelector('#library').onclick=()=>window.__snapshareOpenAccount('/dashboard');

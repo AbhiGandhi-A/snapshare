@@ -15,7 +15,7 @@ OPTIONAL USAGE STATISTICS
 Right-click SnapShare and choose Options to enable or disable usage statistics. Off by default.
 
 Optional account
-Right-click the SnapShare icon and choose Sign in / My screenshots, or use the link in Options. Use the same Chrome profile to sign in with Google or a verified email address. When signed in, Share saves new uploads to Cloudflare R2 and creates a public link. You can change access in the dashboard. Dashboard PNG uploads start private. Earlier guest shares remain separate. Copy and Download stay local.
+Click the floating SnapShare icon on the right edge of the editor. Log in, register and manage your library in the slide-out dialog. Use the back arrow to return to recent screenshots or close the dialog to resume cropping. Google may open its own account chooser. You can also use Sign in / My screenshots in Options. Use the same Chrome profile to sign in with Google or a verified email address. When signed in, Share saves new uploads to Cloudflare R2 and creates a public link. You can change access in the dashboard. Dashboard PNG uploads start private. Earlier guest shares remain separate. Copy and Download stay local.
 
 Shortcuts (customize at chrome://extensions/shortcuts)
 Alt+Shift+S — Capture and crop

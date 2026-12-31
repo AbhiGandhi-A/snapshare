@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "SnapShare",
-  "version": "1.0.13",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA042sFrKQj3aUmRYf/ocfX0GFDOdaQh37CNOvqKHn8IhgVU2J4Zwy+dU4CmRBORK+5svtfEH7K2enwzukuK78+uASrTnGDWOyj/3sCZ6Ou36nXXRDBJh3WXroQYKztZIwdIegFH4/zoNMIShwgbDs9UQRgachVck78dO0CktxNca06oJfjGq8xxUiJCdpP0IKTUunrSp/YIYnaw9ayQWppCkHITVROHHBO0kED0MFm28sn0elgO6utl1gs5u3m3jegT1fS+zP/rjXrKHlDZWcNiqzVJ6Gxy34ecgBmyI1WlzAZ0Qld+BjQAe5uswQHFNQjQeM0X06PfaSOfOkasoYwwIDAQAB",
+  "version": "1.0.14",
   "description": "Capture, crop, and annotate part of your current tab, then copy or download the image.",
-  "minimum_chrome_version": "96",
+  "minimum_chrome_version": "102",
   "options_page": "options.html",
   "permissions": ["storage", "contextMenus", "activeTab", "scripting", "clipboardWrite", "alarms"],
   "commands": {
@@ -24,6 +25,7 @@
       "48": "icons/icon48.png"
     }
   },
+  "externally_connectable": {"matches":["https://snapshare-rouge.vercel.app/*"]},
   "host_permissions": [
     "https://snapshare-rouge.vercel.app/*",
     "https://identitytoolkit.googleapis.com/*",
