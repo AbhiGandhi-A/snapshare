@@ -7,3 +7,7 @@ minimumReleaseAgeExclude:
 allowBuilds:
   '@firebase/util': false
   protobufjs: false
+
+# Vercel can disable require(ESM). Load jose 6 via dynamic import instead.
+patchedDependencies:
+  'jwks-rsa@4.1.0': patches/jwks-rsa@4.1.0.patch

@@ -18,7 +18,7 @@ export async function incrementEventRate(user: string, limit: number, windowSeco
   const expiresAt = now + windowSeconds * 1000
   const result = await ref.transaction(value => {
     const current = value as {count?: number, expiresAt?: number} | null
-    if (!current || current.expiresAt <= now) return {count: 1, expiresAt}
+    if (!current || typeof current.expiresAt !== 'number' || current.expiresAt <= now) return {count: 1, expiresAt}
     const count = typeof current.count === 'number' ? current.count : 0
     if (count >= limit) return {count: limit + 1, expiresAt: current.expiresAt}
     return {count: count + 1, expiresAt: current.expiresAt}
