@@ -1,4 +1,5 @@
 import { Analytics } from '@vercel/analytics/next'
+import FirebaseAnalytics from './firebase-analytics'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
@@ -20,7 +21,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className="bg-background">
       <body className="font-sans antialiased">
         {children}
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        {process.env.NODE_ENV === 'production' && (
+          <>
+            <Analytics />
+            <FirebaseAnalytics />
+          </>
+        )}
       </body>
     </html>
   )
