@@ -79,3 +79,19 @@ test('failed index write cleans up new file',async t=>{
   await assert.rejects(saveShot('a',Buffer.from('a'),true))
   assert.equal(state.files.size,0)
 })
+
+test('R2 reports a safe error code without logging response details',async t=>{
+  mockBucket(t)
+  for(const code of ['SignatureDoesNotMatch','AccessDenied','InvalidAccessKeyId','PrivateValue']){
+    globalThis.fetch.mock.mockImplementation(async()=>new Response(
+      '<Error><Code>'+code+'</Code><Message>private details</Message></Error>',{status:403}))
+    const expected = code==='PrivateValue'?'UnknownError':code
+    await assert.rejects(library(owner('a')), {message:'R2 request failed: 403 '+expected+' (GET)'})
+  }
+})
+
+test('extra whitespace on a pasted R2 key does not affect authorization',async t=>{
+  mockBucket(t)
+  process.env.CLOUDFLARE_ACCESS_KEY_ID=' fixture\n'
+  assert.deepEqual(await library(owner('a')),{shots:[]})
+})

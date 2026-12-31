@@ -9,8 +9,10 @@ export type Library = { shots: Shot[], deleting?: boolean }
 
 // Only server-generated hexadecimal identifiers and fixed paths enter the canonical URI.
 async function object(method: 'GET'|'PUT'|'DELETE', key: string, data?: Buffer, condition?: Record<string,string>) {
-  const {CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_BUCKET_NAME: bucket,
-    CLOUDFLARE_ACCESS_KEY_ID: access, CLOUDFLARE_SECRET_ACCESS_KEY: secret} = process.env
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim()
+  const bucket = process.env.CLOUDFLARE_BUCKET_NAME?.trim()
+  const access = process.env.CLOUDFLARE_ACCESS_KEY_ID?.trim()
+  const secret = process.env.CLOUDFLARE_SECRET_ACCESS_KEY?.trim()
   if (!account || !bucket || !access || !secret || !/^[a-f0-9]{32}$/.test(account) || !/^[a-z0-9-]+$/.test(bucket)) {
     throw new Error('R2 configuration missing or invalid')
   }
@@ -30,7 +32,13 @@ async function object(method: 'GET'|'PUT'|'DELETE', key: string, data?: Buffer, 
       Authorization:`AWS4-HMAC-SHA256 Credential=${access}/${scope}, SignedHeaders=${signed}, Signature=${signature}`}
   })
   if (!response.ok && !(method==='GET' && response.status===404) && !(condition && response.status===412)) {
-    throw new Error('R2 request failed: '+response.status)
+    // R2 error bodies may contain request details. Only log known error names.
+    const xml = await response.text().catch(()=>'')
+    const code = xml.match(/<Code>([A-Za-z0-9]+)<\/Code>/)?.[1]
+    const known = ['AccessDenied','InvalidAccessKeyId','SignatureDoesNotMatch','RequestTimeTooSkewed',
+      'InvalidToken','ExpiredToken','AuthorizationHeaderMalformed','NoSuchBucket','InvalidRequest']
+    const reason = code && known.includes(code) ? code : 'UnknownError'
+    throw new Error(`R2 request failed: ${response.status} ${reason} (${method})`)
   }
   return response
 }
