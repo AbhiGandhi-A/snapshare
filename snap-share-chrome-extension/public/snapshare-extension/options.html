@@ -1,8 +1,31 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><title>SnapShare settings</title>
-<style>body{color-scheme:dark;background:#101217;color:white;font:16px/1.6 system-ui;max-width:480px;margin:10vh auto;padding:24px}</style>
+<style>body{color-scheme:dark;background:#101217;color:white;font:16px/1.6 system-ui;max-width:480px;margin:10vh auto;padding:24px}
+section{background:#181c26;border:1px solid #313949;border-radius:16px;padding:20px}
+h2{margin:0;font-size:19px}
+dl div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}
+dd{margin:0}kbd{display:inline-block;padding:3px 8px;background:#0e1118;border:1px solid #39445a;border-radius:6px;color:#c7d8ff;font:13px monospace}
+#change{cursor:pointer;padding:10px 16px;border:0;border-radius:9px;background:#92b2ff;color:#081327;font-weight:650}
+details{margin-top:18px;border-top:1px solid #343c4b;padding-top:14px;font-size:14px;color:#c3ccdf}
+summary,a{color:#a9c3ff;cursor:pointer}
+</style>
 <h1>SnapShare settings</h1>
-<p>Capture: Alt+Shift+S · Full page: Alt+Shift+F · Library: Alt+Shift+L. Customize in chrome://extensions/shortcuts.</p>
+<section aria-labelledby="shortcuts">
+<h2 id="shortcuts">Keyboard shortcuts</h2>
+<dl>
+  <div><dt>Capture and crop</dt><dd><kbd id="_execute_action">…</kbd></dd></div>
+  <div><dt>Full page</dt><dd><kbd id="full-page">…</kbd></dd></div>
+  <div><dt>Screenshot library</dt><dd><kbd id="library-key">…</kbd></dd></div>
+</dl>
+<button id="change">Change shortcuts ↗</button>
+<p style="font-size:14px;color:#c3ccdf">Find SnapShare in Chrome’s shortcut editor. Select the pencil beside an action, then press your preferred combination.</p>
+<details>
+<summary>Use Print Screen on Windows</summary>
+<p>Chrome cannot bind Print Screen directly. In <a target="_blank" rel="noopener noreferrer" href="https://learn.microsoft.com/en-us/windows/powertoys/keyboard-manager">PowerToys Keyboard Manager</a>, choose <b>Remap a key</b>.</p>
+<p id="remap"></p>
+<p>This changes Print Screen system-wide while PowerToys runs. Use it with Chrome focused. If you change the capture shortcut, update the mapping too.</p>
+</details>
+</section>
 <p><button id="library" style="padding:10px 16px;border:1px solid #507ac9;border-radius:9px;background:#263e70;color:white;cursor:pointer">Sign in / My screenshots</button></p>
 <p>Sign in here or on the website in this Chrome profile. Share creates a public link and saves new uploads to your library when signed in. Copy and Download stay local.</p>
 <label><input type="checkbox" disabled id="analytics"> Share usage statistics</label>
