@@ -55,7 +55,7 @@
   };
   const copyImage = async () => { try {const blob=output();await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);trackAction('copy');notify('Copied to clipboard!')}catch(e){notify('Clipboard unavailable — use Download')} };
   const download = () => {const blob=output(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`snapshare-${new Date().toISOString().slice(0,10)}.png`;a.click();trackAction('download');setTimeout(()=>URL.revokeObjectURL(url),1000);notify('Screenshot downloaded')};
-  const share = async () => {
+  const share = async (protect=false) => {
     const blob=output();
     if (blob.size > 4*1024*1024) throw new Error('Select a smaller area to share a PNG under 4 MB.');
     const dataUrl = await new Promise((resolve,reject)=>{
@@ -65,7 +65,7 @@
       reader.readAsDataURL(blob);
     });
     const result = await new Promise((resolve,reject)=>{
-      chrome.runtime.sendMessage({type:'SNAPSHARE_UPLOAD',dataUrl},response=>{
+      chrome.runtime.sendMessage({type:'SNAPSHARE_UPLOAD',dataUrl,protect},response=>{
         if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
         else resolve(response);
       });
@@ -114,6 +114,7 @@
       copy:'M9 9h12v12H9z M15 6V3H3v12h3',
       save:'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',
       share:'M12 16V3 M6 9l6-6 6 6 M4 14v7h16v-7',
+      lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
       close:'M5 5l14 14 M19 5L5 19'
     };
     function button(id, title, click, label='') {
@@ -198,6 +199,12 @@
       finally { send.disabled = false; send.lastChild.textContent = 'Share'; }
     },'Share');
     send.className = 'ss-primary';
+    const lock = button('lock','Save privately and set a link password (sign in first)',async()=>{
+      lock.disabled=true;
+      try { await share(true); }
+      catch(error) { notify(error.message || 'Could not save private screenshot'); }
+      finally { lock.disabled=false; }
+    });
     button('close','Close (Esc)',close);
     return wrap;
   };

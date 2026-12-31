@@ -5,6 +5,7 @@ export type Shot = {
   bytes: number
   favorite: boolean
   folder: string
+  protected?: boolean
   shared: boolean
   expires: number
   trashed: boolean

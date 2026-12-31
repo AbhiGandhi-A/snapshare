@@ -5,7 +5,7 @@ const hash = (data: string | Buffer) => createHash('sha256').update(data).digest
 const mac = (key: string | Buffer, data: string) => createHmac('sha256',key).update(data).digest()
 export const owner = (uid: string) => hash(uid)
 export const validId = /^[a-f0-9]{96}$/
-export type Library = { shots: Shot[], deleting?: boolean }
+export type Library = { shots: Shot[], locks?: Record<string,string>, deleting?: boolean }
 
 // Only server-generated hexadecimal identifiers and fixed paths enter the canonical URI.
 async function object(method: 'GET'|'PUT'|'DELETE', key: string, data?: Buffer, condition?: Record<string,string>) {

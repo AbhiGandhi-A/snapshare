@@ -1,4 +1,4 @@
-importScripts('upload-handler.js');
+importScripts('upload-handler.js','capture.js');
 
 const FIREBASE_API_KEY = 'AIzaSyD6zGLOaLkd7gLUtK-yi0MXpuYkVCeCtNg';
 const FIREBASE_DATABASE_URL = 'https://snapsharee-default-rtdb.firebaseio.com';
@@ -157,9 +157,9 @@ const isStore = (url) => /^https?:\/\/(?:chromewebstore\.google\.com(?:\/|$)|chr
 const editorUrl = chrome.runtime.getURL('editor.html');
 const pendingImages = new Map();
 
-async function openEditor(tab, image) {
+async function openEditor(tab, image, full=false) {
   // Keep pixels out of URLs and disk storage. Each editor claims its image once.
-  const url = editorUrl + '#' + crypto.randomUUID();
+  const url = (full ? chrome.runtime.getURL('full.html') : editorUrl) + '#' + crypto.randomUUID();
   pendingImages.set(url, image);
   const timeout = setTimeout(() => pendingImages.delete(url), 30000);
   try {
@@ -213,7 +213,8 @@ chrome.action.onClicked.addListener(async (tab) => {
     const hidden = await chrome.tabs.sendMessage(tab.id, {type:'SNAPSHARE_HIDE_TAB'}).catch(()=>false);
     let image;
     try {
-      image = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
+      const info = isStore(tab.url || tab.pendingUrl) ? null : await geometry(tab).catch(()=>null);
+      image = await captureFrame(tab,info);
     } finally {
       if (hidden) void chrome.tabs.sendMessage(tab.id, {type:'SNAPSHARE_SHOW_TAB'}).catch(()=>{});
     }
@@ -245,6 +246,10 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'SNAPSHARE_RECENT') {
+    recentShots().then(sendResponse,()=>sendResponse(null));
+    return true;
+  }
   if (message?.type === 'SNAPSHARE_SESSION') {
     fetch(new URL('/api/session', UPLOAD_ENDPOINT), {credentials:'include', cache:'no-store'})
       .then(response => response.ok ? response.json() : null)
@@ -268,7 +273,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
   if (message?.type !== 'SNAPSHARE_UPLOAD' || typeof message.dataUrl !== 'string') return false;
-  uploadImage(message.dataUrl).then(async (result) => {
+  uploadImage(message.dataUrl,message.protect===true).then(async (result) => {
     void track('upload');
     try {
       if (Number.isInteger(sender.tab?.id)) {
@@ -279,6 +284,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     try {
       const options = { url: result.url };
+      if (message.protect===true) {
+        const id=new URL(result.url).pathname.slice(1);
+        options.url=new URL('/dashboard?protect='+id,UPLOAD_ENDPOINT).href;
+      }
       if (Number.isInteger(sender.tab?.windowId)) options.windowId = sender.tab.windowId;
       await chrome.tabs.create(options);
       sendResponse(result);
@@ -294,6 +303,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({id:'full-page',title:'Capture full page',contexts:['action']});
   chrome.contextMenus.create({
     id: 'snapshare-account-tab',
     title: 'Show or hide SnapShare side tab',
@@ -306,6 +316,7 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 chrome.contextMenus.onClicked.addListener(({menuItemId}, tab) => {
+  if (menuItemId==='full-page') void fullCapture(tab);
   if (menuItemId === 'snapshare-account-tab' && tab?.id) {
     chrome.scripting.executeScript({target:{tabId:tab.id},files:['account-tab.js']})
       .catch(()=>markActionError(tab.id,'Open a regular website to show the SnapShare side tab.'));
@@ -314,3 +325,31 @@ chrome.contextMenus.onClicked.addListener(({menuItemId}, tab) => {
     chrome.tabs.create({url: new URL('/dashboard', UPLOAD_ENDPOINT).href});
   }
 });
+
+chrome.commands.onCommand.addListener(async (command,tab)=>{
+  const current=tab || (await chrome.tabs.query({active:true,lastFocusedWindow:true}))[0];
+  if (command==='full-page') await fullCapture(current);
+  if (command==='library') await chrome.tabs.create({url:new URL('/dashboard',UPLOAD_ENDPOINT).href});
+});
+
+async function recentShots() {
+  const options={credentials:'include',cache:'no-store'};
+  const response=await fetch(new URL('/api/account?recent=1',UPLOAD_ENDPOINT),options);
+  if (!response.ok) return null;
+  const {shots}=await response.json();
+  return Promise.all(shots.filter(s=>!s.trashed).slice(0,5).map(async ({id,name})=>{
+    const item={id,name};
+    try {
+      const result=await fetch(new URL('/api/photo?id='+id,UPLOAD_ENDPOINT),options);
+      if (!result.ok) return item;
+      const bitmap=await createImageBitmap(await result.blob());
+      const canvas=new OffscreenCanvas(96,64);
+      const scale=Math.min(96/bitmap.width,64/bitmap.height);
+      const w=bitmap.width*scale,h=bitmap.height*scale;
+      canvas.getContext('2d').drawImage(bitmap,(96-w)/2,(64-h)/2,w,h);
+      bitmap.close();
+      item.thumb=await pngData(await canvas.convertToBlob());
+    } catch { /* The dashboard link remains usable without a thumbnail. */ }
+    return item;
+  }));
+}

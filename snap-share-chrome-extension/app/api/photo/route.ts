@@ -1,8 +1,16 @@
-import {member} from '@/lib/member'
+import {matchesPassword} from '@/lib/share-password'
+import {incrementEventRate} from '@/lib/metrics'
+import {member,sameOrigin} from '@/lib/member'
 import {owner, library, photo, validId} from '@/lib/r2'
 import {visible} from '@/lib/library'
 
-export async function GET(req: Request) {
+export function GET(req:Request) { return serve(req) }
+export function POST(req:Request) {
+  if (!sameOrigin(req)) return new Response(null,{status:403})
+  return serve(req)
+}
+
+async function serve(req: Request) {
   const id = new URL(req.url).searchParams.get('id') || ''
   const missing = () => new Response(null,{status:404})
   if (!validId.test(id)) return missing()
@@ -10,9 +18,21 @@ export async function GET(req: Request) {
   const index = await library(user)
   const shot = index.shots.find(item=>item.id===id)
   if (!shot || index.deleting) return missing()
-  if (!visible(shot)) {
+  const lock = index.locks?.[id]
+  if (!visible(shot) || shot.protected || lock) {
     const session = await member()
-    if (!session || owner(session.uid)!==user) return missing()
+    if (!session || owner(session.uid)!==user) {
+      if (!visible(shot) || !lock) return missing()
+      const locked = () => new Response(null,{status:401,headers:{'Cache-Control':'no-store'}})
+      if (req.method!=='POST') return locked()
+      try {
+        await incrementEventRate('unlock-'+id,10,60)
+      } catch {
+        return new Response(null,{status:429})
+      }
+      const {password} = await req.json().catch(()=>({})) || {}
+      if (typeof password!=='string' || password.length>128 || !await matchesPassword(password,lock)) return locked()
+    }
   }
   const result = await photo(id)
   if (!result.ok) return missing()

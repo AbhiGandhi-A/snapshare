@@ -1,7 +1,7 @@
 'use client'
 
 import {useState,useEffect,useRef} from 'react'
-import {Camera,Images,Star,Link2,Trash2,Settings,LogOut,Upload,Download,Lock,Copy,Folder,
+import {KeyRound,Camera,Images,Star,Link2,Trash2,Settings,LogOut,Upload,Download,Lock,Copy,Folder,
   Pencil,Clock,RotateCcw,Share2,X,Search,HardDrive,LoaderCircle,RefreshCw} from 'lucide-react'
 import {visible,type Shot} from '@/lib/library'
 
@@ -21,9 +21,24 @@ export default function Dashboard() {
   const [selected,select] = useState<string[]>([])
   const [message,tell] = useState('')
   const [busy,setBusy] = useState(false)
+  const [target,protect] = useState<Shot>()
+  const passwordDialog = useRef<HTMLDialogElement>(null)
   const [preview,show] = useState<Shot>()
   const dialog = useRef<HTMLDialogElement>(null)
   const [now,tick] = useState(Date.now)
+
+  useEffect(()=>{
+    if (target) passwordDialog.current?.showModal()
+  },[target])
+  useEffect(()=>{
+    if (!account) return
+    const params = new URLSearchParams(location.search)
+    const item = account.shots.find(s=>!s.trashed && s.id===(params.get('protect')||params.get('view')))
+    if (!item) return
+    history.replaceState(null,'','/dashboard')
+    if (params.has('protect')) protect(item)
+    else {show(item);dialog.current?.showModal()}
+  },[account])
 
   async function load() {
     const response = await fetch('/api/account',{cache:'no-store'})
@@ -188,8 +203,9 @@ export default function Dashboard() {
                       <button title={trash?'Delete forever':'Move to trash'} onClick={()=>remove([s.id])}><Trash2/></button>
                     </div>
                     {!trash && <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2">
+                      <button title="Password protection" onClick={()=>{tell('');protect(s)}}><KeyRound/>{s.protected?'Protected':'Password'}</button>
                       <button title={shared?'Make private':'Enable link sharing'} onClick={()=>{
-                        if(shared || confirm('Anyone with the link, including previous recipients, will be able to view this screenshot. Continue?')) edit([s.id],{shared:!shared,expires:0})
+                        if(shared || s.protected || confirm('Anyone with the link, including previous recipients, will be able to view this screenshot. Continue?')) edit([s.id],{shared:!shared,expires:0})
                       }}>{shared?<Link2/>:<Lock/>}{shared?'Shared':s.expires && s.expires<=now?'Expired':'Private'}</button>
                       {shared && <>
                         <button title="Copy link" onClick={()=>run(()=>share(s))}><Copy/></button>
@@ -208,6 +224,30 @@ export default function Dashboard() {
         </section>
       </div>
     </div>
+    <dialog ref={passwordDialog} className="m-auto w-96 rounded-xl bg-card p-5 text-white backdrop:bg-black/75" onClose={()=>protect(undefined)}>
+      {target && <form className="grid gap-4" onSubmit={e=>{
+        e.preventDefault()
+        const password=String(new FormData(e.currentTarget).get('password'))
+        void run(async()=>{
+          await change('protect',{id:target.id,password})
+          passwordDialog.current?.close()
+          tell('Password saved. Copy the link and send the password separately.')
+          setQuery(target.name);setTab('Shared');setDays(0);setFolder('');setLarge('')
+        })
+      }}>
+        <h2 className="text-lg font-semibold">Password-protected link</h2>
+        <p className="truncate">{target.name}</p>
+        <label>Link password<input type="password" name="password" required minLength={8} maxLength={128} autoComplete="new-password" placeholder="At least 8 characters"/></label>
+        <p className="text-slate-400">Saving enables sharing with this password. Use a unique password and send it separately.</p>
+        {message && <p role="status">{message}</p>}
+        <button className="primary" disabled={busy}>Save protected link</button>
+        {target.protected && <button type="button" disabled={busy} onClick={()=>run(async()=>{
+          await change('protect',{id:target.id,password:''})
+          passwordDialog.current?.close()
+        })}>Remove password and make private</button>}
+        <button type="button" onClick={()=>passwordDialog.current?.close()}>Cancel</button>
+      </form>}
+    </dialog>
     <dialog className="m-auto max-w-[96vw] rounded-xl bg-black p-3 backdrop:bg-black/85" ref={dialog} onClose={()=>show(undefined)}>
       <button className="absolute top-4 right-4" aria-label="Close preview" onClick={()=>dialog.current?.close()}><X/></button>
       {preview && <img src={image(preview)} className="max-h-[88vh] object-contain" alt={preview.name}/>}

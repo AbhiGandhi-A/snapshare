@@ -11,6 +11,7 @@ const sections = [
     title: 'What SnapShare handles',
     paragraphs: [
       'SnapShare does not require an account. When you click the extension button, it captures the visible contents of the active tab so you can select and annotate a region. The capture and annotations are handled in your browser.',
+      'Full-page capture scrolls the active page and combines visible sections locally. SnapShare covers recognizable password inputs using field positions without reading their values. Plain text, images, custom controls and embedded frames may still show sensitive information. Review every capture before sharing.',
       'SnapShare does not capture tabs in the background, read your browsing history, or automatically transmit screenshots. The extension does not use Chrome storage to retain captures or personal information.',
     ],
   },
@@ -32,6 +33,7 @@ const sections = [
     paragraphs: [
       'Firebase Authentication handles email or Google sign-in, account details and verification. SnapShare uses an HTTP-only session cookie. Remember me keeps you signed in for up to 14 days.',
       'Signed-in uploads and library metadata are stored in a private Cloudflare R2 bucket. Dashboard uploads start private. Extension Share creates a link anyone can use until you make it private, set an expiry or trash the image. Signing in does not import earlier guest uploads.',
+      'Opening the signed-in sidebar requests up to five recent screenshots and their names. The extension creates previews locally. Password links require a separate password for visitors. SnapShare stores a salted password hash with the library and counts unlock attempts to limit repeated guesses.',
       'Trash retains files until you permanently delete them or delete your account. Expiring a link does not delete the file. Copies already downloaded cannot be recalled. Administrators can view account details and storage totals. An optional profile image URL loads from its host in your browser.',
     ],
   },

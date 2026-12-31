@@ -16,3 +16,12 @@ Right-click SnapShare and choose Options to enable or disable usage statistics. 
 
 Optional account
 Right-click the SnapShare icon and choose Sign in / My screenshots, or use the link in Options. Use the same Chrome profile to sign in with Google or a verified email address. When signed in, Share saves new uploads to Cloudflare R2 and creates a public link. You can change access in the dashboard. Dashboard PNG uploads start private. Earlier guest shares remain separate. Copy and Download stay local.
+
+Shortcuts (customize at chrome://extensions/shortcuts)
+Alt+Shift+S — Capture and crop
+Alt+Shift+F — Capture a whole scrolling page
+Alt+Shift+L — Open your dashboard
+Full page is also available by right-clicking the extension icon. Close the editor first and stay on the page during capture. Nested scroll areas, dynamic pages, fixed elements and restricted sites may not render fully. Save large PNGs locally. Sharing is limited to 4 MB.
+
+Password fields
+SnapShare covers identified password inputs locally. Always review the image. Plain text, images, custom controls and inaccessible frames can still expose secrets. To require a password, sign in and use the lock button instead of Share. The upload stays private until you save the protected link. Share the password separately. The owner can still see the screenshot while signed in.
