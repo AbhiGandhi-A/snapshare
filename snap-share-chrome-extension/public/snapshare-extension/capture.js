@@ -3,13 +3,21 @@ async function pageGeometry(position) {
   const documentScroller=document.scrollingElement||document.documentElement;
   let scroller=documentScroller;
   if (location.hostname==='admin.shopify.com' || window!==top) {
-    const containers=[documentScroller,...document.querySelectorAll('*')].filter(el=>{
+    const candidates=[documentScroller,...document.querySelectorAll('*')];
+    const containers=candidates.filter(el=>{
       const style=getComputedStyle(el);
       const rect=el.getBoundingClientRect();
       return rect.width>100 && rect.height>100 && el.scrollHeight>el.clientHeight+50 &&
         /(auto|scroll|hidden|clip)/.test(style.overflowY);
     });
-    const internal=containers.filter(el=>el!==documentScroller).sort((a,b)=>b.scrollHeight-a.scrollHeight)[0];
+    const internal=containers.filter(el=>{
+      if (el===documentScroller) return false;
+      const original=el.scrollTop;
+      el.scrollTop=1;
+      const movable=el.scrollTop>0;
+      el.scrollTop=original;
+      return movable;
+    }).sort((a,b)=>b.scrollHeight-a.scrollHeight)[0];
     const docOverflow=getComputedStyle(documentScroller).overflowY;
     if (internal && (docOverflow==='hidden' || internal.scrollHeight>=documentScroller.scrollHeight)) scroller=internal;
   }
