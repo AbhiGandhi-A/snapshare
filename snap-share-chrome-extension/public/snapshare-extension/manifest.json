@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SnapShare",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA042sFrKQj3aUmRYf/ocfX0GFDOdaQh37CNOvqKHn8IhgVU2J4Zwy+dU4CmRBORK+5svtfEH7K2enwzukuK78+uASrTnGDWOyj/3sCZ6Ou36nXXRDBJh3WXroQYKztZIwdIegFH4/zoNMIShwgbDs9UQRgachVck78dO0CktxNca06oJfjGq8xxUiJCdpP0IKTUunrSp/YIYnaw9ayQWppCkHITVROHHBO0kED0MFm28sn0elgO6utl1gs5u3m3jegT1fS+zP/rjXrKHlDZWcNiqzVJ6Gxy34ecgBmyI1WlzAZ0Qld+BjQAe5uswQHFNQjQeM0X06PfaSOfOkasoYwwIDAQAB",
-  "version": "1.0.17",
+  "version": "1.0.18",
   "description": "Capture, crop, and annotate part of your current tab, then copy or download the image.",
   "minimum_chrome_version": "102",
   "options_page": "options.html",

@@ -7,7 +7,7 @@ async function pageGeometry(position) {
       const style=getComputedStyle(el);
       const rect=el.getBoundingClientRect();
       return rect.width>100 && rect.height>100 && el.scrollHeight>el.clientHeight+50 &&
-        /(auto|scroll)/.test(style.overflowY);
+        /(auto|scroll|hidden|clip)/.test(style.overflowY);
     });
     const internal=containers.filter(el=>el!==documentScroller).sort((a,b)=>b.scrollHeight-a.scrollHeight)[0];
     const docOverflow=getComputedStyle(documentScroller).overflowY;
