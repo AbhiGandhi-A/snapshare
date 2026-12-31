@@ -4,7 +4,8 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import { configured } from '@/lib/metrics'
-import { firebaseDatabase } from '@/lib/firebase-admin'
+import {owner,library} from '@/lib/r2'
+import { accounts, firebaseDatabase } from '@/lib/firebase-admin'
 
 const path = '/admin-dashboard'
 const cookie = 'snap_admin'
@@ -38,7 +39,7 @@ export async function login(data: FormData) {
 
 export async function authenticated() {
   const token = (await cookies()).get(cookie)?.value
-  if (!token || !configured) return false
+  if (!token || !/^[0-9a-f-]{36}$/.test(token) || !configured) return false
   const sessionRef = firebaseDatabase().ref(`admin/sessions/${token}`)
   const snapshot = await sessionRef.get()
   const session = snapshot.val() as {expiresAt?: number} | null
@@ -51,6 +52,39 @@ export async function logout() {
   const jar = await cookies()
   const token = jar.get(cookie)?.value
   jar.set(cookie, '', {path, maxAge: 0})
-  if (token) await firebaseDatabase().ref(`admin/sessions/${token}`).remove().catch(() => {})
+  if (token && /^[0-9a-f-]{36}$/.test(token)) await firebaseDatabase().ref(`admin/sessions/${token}`).remove().catch(() => {})
   redirect(path)
+}
+
+export async function liveCount() {
+  if (!await authenticated()) return null
+  const snapshot = await firebaseDatabase().ref('presence').get()
+  let count = 0
+  snapshot.forEach(child=>{
+    const seen = child.child('lastSeen').val()
+    if (typeof seen==='number' && Date.now()-seen<=60000) count++
+  })
+  return count
+}
+
+export async function members(cursor?:string) {
+  if (!await authenticated()) throw new Error('Unauthorized')
+  const page = await accounts().listUsers(1000,cursor)
+  const rows = page.users.filter(user=>user.email).map(user=>({
+    uid:user.uid,email:user.email,disabled:user.disabled,created:Date.parse(user.metadata.creationTime),
+    last:Date.parse(user.metadata.lastSignInTime || '') || 0,
+  }))
+  return {rows,next:page.pageToken}
+}
+
+export async function usage(uid:string) {
+  if (!await authenticated()) throw new Error('Unauthorized')
+  const {shots} = await library(owner(uid))
+  return {count:shots.length,bytes:shots.reduce((sum,shot)=>sum+shot.bytes,0)}
+}
+
+export async function suspend(uid:string,disabled:boolean) {
+  if (!await authenticated() || typeof disabled!=='boolean') throw new Error('Unauthorized')
+  await accounts().updateUser(uid,{disabled})
+  if (disabled) await accounts().revokeRefreshTokens(uid)
 }

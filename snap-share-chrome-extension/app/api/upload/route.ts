@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 
+
 export const runtime = 'nodejs'
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024
@@ -59,6 +60,24 @@ export async function POST(request: Request) {
   }
   if (image.length < PNG_SIGNATURE.length || !image.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) {
     return jsonError('The uploaded file is not a valid PNG image.', 400)
+  }
+
+  const privateUpload = request.headers.get('x-snap-private') === '1'
+  if (privateUpload || /(?:^|; *)snap_member=/.test(request.headers.get("cookie") || "")) {
+    const {member,sameOrigin} = await import("@/lib/member")
+    const {saveShot} = await import("@/lib/r2")
+    const origin = request.headers.get('origin') || ''
+    if (!sameOrigin(request) && !/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) {
+      return jsonError('Invalid upload origin.',403)
+    }
+    const user = await member()
+    if (!user) return jsonError('Sign in again or sign out to share as a guest.',401)
+    try {
+      const id = await saveShot(user.uid,image,!privateUpload)
+      return Response.json({url:new URL('/'+id,request.url).toString()})
+    } catch {
+      return jsonError('Could not save this screenshot to your library.',503)
+    }
   }
 
   const token = process.env.BLOB_READ_WRITE_TOKEN

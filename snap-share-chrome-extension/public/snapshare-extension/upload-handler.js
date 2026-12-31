@@ -20,6 +20,7 @@ async function uploadImage(dataUrl) {
   const response = await fetch(UPLOAD_ENDPOINT, {
     method: 'POST',
     redirect: 'error',
+    credentials: 'include',
     headers: { 'Content-Type': 'image/png' },
     body: new Blob([bytes], { type: 'image/png' }),
   }).catch(() => {

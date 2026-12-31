@@ -1,3 +1,4 @@
+import Accounts from './accounts'
 import { Camera, Images, Copy, Download, CloudAlert, ScanLine } from 'lucide-react'
 import { authenticated, login, logout } from './actions'
 import { configured, report } from '@/lib/metrics'
@@ -72,5 +73,6 @@ export default async function Admin({searchParams}: {searchParams: Promise<{days
         <tbody>{daily.reverse().map(({date,values})=><tr key={date} className="border-t border-white/5"><td className="text-left py-3">{date}</td>{values.map((v,i)=><td key={i}>{v}</td>)}</tr>)}</tbody>
       </table>
     </div>
+    <Accounts />
   </main>
 }

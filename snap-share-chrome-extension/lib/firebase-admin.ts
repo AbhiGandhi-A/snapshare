@@ -2,6 +2,7 @@ import 'server-only'
 
 import { applicationDefault, cert, getApps, initializeApp } from 'firebase-admin/app'
 import { getDatabase } from 'firebase-admin/database'
+import { getAuth } from 'firebase-admin/auth'
 
 const databaseURL = process.env.FIREBASE_DATABASE_URL || 'https://snapsharee-default-rtdb.firebaseio.com'
 
@@ -35,4 +36,9 @@ function app() {
 
 export function firebaseDatabase() {
   return getDatabase(app())
+}
+
+
+export function accounts() {
+  return getAuth(app())
 }

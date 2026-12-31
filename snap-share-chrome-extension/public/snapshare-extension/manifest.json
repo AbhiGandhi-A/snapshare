@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
   "name": "SnapShare",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Capture, crop, and annotate part of your current tab, then copy or download the image.",
   "minimum_chrome_version": "96",
   "options_page": "options.html",
-  "permissions": ["storage", "activeTab", "scripting", "clipboardWrite", "alarms"],
+  "permissions": ["storage", "contextMenus", "activeTab", "scripting", "clipboardWrite", "alarms"],
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",

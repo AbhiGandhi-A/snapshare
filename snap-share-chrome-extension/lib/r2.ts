@@ -1,0 +1,82 @@
+import {createHash, createHmac, randomBytes} from 'node:crypto'
+import type {Shot} from './library'
+
+const hash = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
+const mac = (key: string | Buffer, data: string) => createHmac('sha256',key).update(data).digest()
+export const owner = (uid: string) => hash(uid)
+export const validId = /^[a-f0-9]{96}$/
+export type Library = { shots: Shot[], deleting?: boolean }
+
+// Only server-generated hexadecimal identifiers and fixed paths enter the canonical URI.
+async function object(method: 'GET'|'PUT'|'DELETE', key: string, data?: Buffer, condition?: Record<string,string>) {
+  const {CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_BUCKET_NAME: bucket,
+    CLOUDFLARE_ACCESS_KEY_ID: access, CLOUDFLARE_SECRET_ACCESS_KEY: secret} = process.env
+  if (!account || !bucket || !access || !secret || !/^[a-f0-9]{32}$/.test(account) || !/^[a-z0-9-]+$/.test(bucket)) {
+    throw new Error('R2 configuration missing or invalid')
+  }
+  const host = account+'.r2.cloudflarestorage.com'
+  const path = '/'+bucket+'/snapshare/v1/'+key
+  const date = new Date().toISOString().replace(/[:-]|\.\d{3}/g,'')
+  const day = date.slice(0,8)
+  const scope = day+'/auto/s3/aws4_request'
+  const digest = hash(data ?? '')
+  const signed = 'host;x-amz-content-sha256;x-amz-date'
+  const canonical = [method,path,'','host:'+host,'x-amz-content-sha256:'+digest,'x-amz-date:'+date,'',signed,digest].join('\n')
+  const signingKey = mac(mac(mac(mac('AWS4'+secret,day),'auto'),'s3'),'aws4_request')
+  const signature = mac(signingKey,['AWS4-HMAC-SHA256',date,scope,hash(canonical)].join('\n')).toString('hex')
+  const response = await fetch('https://'+host+path,{
+    method, cache:'no-store', redirect:'error', body:data ? new Uint8Array(data) : undefined,
+    headers:{...condition,'x-amz-date':date,'x-amz-content-sha256':digest,
+      Authorization:`AWS4-HMAC-SHA256 Credential=${access}/${scope}, SignedHeaders=${signed}, Signature=${signature}`}
+  })
+  if (!response.ok && !(method==='GET' && response.status===404) && !(condition && response.status===412)) {
+    throw new Error('R2 request failed: '+response.status)
+  }
+  return response
+}
+
+async function read(user: string) {
+  const result = await object('GET',user+'/index.json')
+  if (result.status===404) return {library:{shots:[]} as Library, etag:null}
+  const etag = result.headers.get('etag')
+  if (!etag) throw new Error('Missing R2 version')
+  return {library:await result.json() as Library,etag}
+}
+
+export async function library(user: string) {
+  return (await read(user)).library
+}
+
+// Retry on a concurrent upload or edit from another device.
+export async function modify(user: string, update: (current: Library)=>void, deleting=false) {
+  for (let attempt=0;attempt<5;attempt++) {
+    const {library,etag} = await read(user)
+    if (library.deleting && !deleting) throw new Error('Account deletion in progress')
+    update(library)
+    const result = await object('PUT',user+'/index.json',Buffer.from(JSON.stringify(library)),
+      etag ? {'If-Match':etag} : {'If-None-Match':'*'})
+    if (result.ok) return library
+  }
+  throw new Error('Concurrent edits. Retry.')
+}
+
+const file = (id:string) => id.slice(0,64)+'/'+id.slice(64)+'.png'
+export const photo = (id:string) => object('GET',file(id))
+export const removePhoto = (id:string) => object('DELETE',file(id))
+export const removeIndex = (user:string) => object('DELETE',user+'/index.json')
+
+export async function saveShot(uid:string,image:Buffer,shared:boolean) {
+  const user = owner(uid)
+  const id = user+randomBytes(16).toString('hex')
+  const created = Date.now()
+  const shot: Shot = {id,created,name:'Screenshot '+new Date(created).toISOString().slice(0,19).replace('T',' '),
+    bytes:image.length,shared,favorite:false,folder:'',expires:0,trashed:false}
+  await object('PUT',file(id),image)
+  try {
+    await modify(user,current=>current.shots.unshift(shot))
+  } catch (error) {
+    await removePhoto(id)
+    throw error
+  }
+  return id
+}

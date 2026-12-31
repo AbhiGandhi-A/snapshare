@@ -23,8 +23,16 @@ const sections = [
   {
     title: 'Optional image sharing',
     paragraphs: [
-      'When you choose Share, SnapShare sends the selected PNG to SnapShare’s Vercel Blob storage service and returns a public link. Anyone with that link can view the image. Screenshots may contain information visible in the captured page, so review the selected area before sharing.',
-      'Uploaded images are stored in SnapShare’s Vercel Blob store and remain available until removed by the service operator. The upload is limited to 4 MB. Do not share sensitive information.',
+      'When you choose Share as a guest, SnapShare sends the selected PNG to SnapShare’s Vercel Blob storage service and returns a public link. Anyone with that link can view the image. Screenshots may contain information visible in the captured page, so review the selected area before sharing.',
+      'Guest uploads are stored in SnapShare’s Vercel Blob store and remain available until removed by the service operator. The upload is limited to 4 MB. Do not share sensitive information.',
+    ],
+  },
+  {
+    title: 'Optional accounts and screenshot history',
+    paragraphs: [
+      'Firebase Authentication handles email or Google sign-in, account details and verification. SnapShare uses an HTTP-only session cookie. Remember me keeps you signed in for up to 14 days.',
+      'Signed-in uploads and library metadata are stored in a private Cloudflare R2 bucket. Dashboard uploads start private. Extension Share creates a link anyone can use until you make it private, set an expiry or trash the image. Signing in does not import earlier guest uploads.',
+      'Trash retains files until you permanently delete them or delete your account. Expiring a link does not delete the file. Copies already downloaded cannot be recalled. Administrators can view account details and storage totals. An optional profile image URL loads from its host in your browser.',
     ],
   },
   {
@@ -67,7 +75,7 @@ export default function PrivacyPolicyPage() {
           <p className="font-mono text-xs uppercase tracking-[0.18em] text-primary">SnapShare · Chrome extension</p>
           <h1 className="mt-4 text-balance text-4xl font-semibold tracking-[-0.05em] sm:text-5xl">Privacy Policy</h1>
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-            Effective date: <time dateTime="2026-12-23">December 23, 2026</time>
+            Effective date: <time dateTime="2026-12-31">December 31, 2026</time>
           </p>
           <p className="mt-8 text-base leading-7 text-muted-foreground">
             This policy explains how the SnapShare Chrome extension handles information when you capture, annotate, copy, download, or choose to share an image.

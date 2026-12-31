@@ -276,3 +276,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   });
   return true;
 });
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({
+    id: 'snapshare-library',
+    title: 'Sign in / My screenshots',
+    contexts: ['action'],
+  });
+});
+chrome.contextMenus.onClicked.addListener(({menuItemId}) => {
+  if (menuItemId === 'snapshare-library') {
+    chrome.tabs.create({url: new URL('/dashboard', UPLOAD_ENDPOINT).href});
+  }
+});

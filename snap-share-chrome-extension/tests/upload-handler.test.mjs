@@ -32,6 +32,7 @@ test('posts PNG bytes to SnapShare and returns the short share link', async () =
     'https://snapshare-rouge.vercel.app/api/upload',
   )
   assert.equal(uploaded.options.method, 'POST')
+  assert.equal(uploaded.options.credentials, 'include')
   assert.equal(uploaded.options.redirect, 'error')
   const manifest = JSON.parse(await readFile(
     new URL('../public/snapshare-extension/manifest.json', import.meta.url), 'utf8',

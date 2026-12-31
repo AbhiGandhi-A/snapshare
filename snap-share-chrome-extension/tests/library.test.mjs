@@ -1,0 +1,81 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {edit,visible} from '../lib/library.ts'
+import {saveShot,library,modify,owner,photo,removePhoto,validId} from '../lib/r2.ts'
+
+test('sharing expires at the deadline and trash restores privately',()=>{
+  const shot={id:'fixed',shared:true,expires:100,trashed:false}
+  assert.equal(visible(shot,99),true)
+  assert.equal(visible(shot,100),false)
+  const trashed=edit(shot,{id:'other',trashed:true})
+  assert.equal(trashed.id,shot.id)
+  assert.equal(visible(trashed,1),false)
+  assert.equal(visible(edit(trashed,{trashed:false}),1),false)
+})
+
+test('metadata edits preserve identity, size and timestamp',()=>{
+  const shot={id:'one',bytes:10,created:1}
+  assert.deepEqual(edit(shot,{id:'two',created:7,bytes:11,name:'  A  ',folder:' Work ',favorite:true}),
+    {...shot,name:'A',folder:'Work',favorite:true})
+})
+
+function mockBucket(t) {
+  const keys={CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),CLOUDFLARE_BUCKET_NAME:'test',
+    CLOUDFLARE_ACCESS_KEY_ID:'fixture',CLOUDFLARE_SECRET_ACCESS_KEY:'fixture-secret'}
+  const original={...process.env}
+  Object.assign(process.env,keys)
+  t.after(()=>{for(const key in keys) {
+    if(original[key]===undefined) delete process.env[key]
+    else process.env[key]=original[key]
+  }})
+  const state={files:new Map(),conflicts:0,fail:false}
+  let version=0
+  t.mock.method(globalThis,'fetch',async(url,{method,headers,body})=>{
+    assert.match(url,/^https:\/\/a{32}\.r2\.cloudflarestorage\.com\/test\/snapshare\/v1\//)
+    assert.match(headers.Authorization,/AWS4-HMAC-SHA256 Credential=fixture\/.+Signature=[a-f0-9]{64}$/)
+    assert.ok(!headers.Authorization.includes(keys.CLOUDFLARE_SECRET_ACCESS_KEY))
+    const entry=state.files.get(url)
+    if(method==='GET') return entry?new Response(entry.body,{headers:{etag:entry.etag}}):new Response(null,{status:404})
+    if(method==='DELETE') state.files.delete(url)
+    if(method==='PUT'){
+      if(url.endsWith('index.json')){
+        if(state.fail) return new Response(null,{status:503})
+        if(state.conflicts>0){state.conflicts--;return new Response(null,{status:412})}
+        assert.equal(entry?headers['If-Match']:headers['If-None-Match'],entry?.etag??'*')
+      }
+      state.files.set(url,{body,etag:'"'+(++version)+'"'})
+    }
+    return new Response()
+  })
+  return state
+}
+
+test('private files are isolated per account and share uploads are distinct',async t=>{
+  mockBucket(t)
+  const id=await saveShot('a',Buffer.from('image'),false)
+  assert.ok(validId.test(id))
+  assert.equal((await library(owner('b'))).shots.length,0)
+  assert.equal(visible((await library(owner('a'))).shots[0]),false)
+  assert.equal(await (await photo(id)).text(),'image')
+  await saveShot('a',Buffer.from('second'),true)
+  const {shots}=await library(owner('a'))
+  assert.equal(shots.length,2)
+  assert.ok(visible(shots[0]))
+  await removePhoto(id)
+  assert.equal((await photo(id)).status,404)
+})
+
+test('conditional index writes retry on conflict',async t=>{
+  const state=mockBucket(t)
+  await saveShot('a',Buffer.from('a'),true)
+  state.conflicts=1
+  await modify(owner('a'),index=>{index.shots[0].shared=false})
+  assert.equal((await library(owner('a'))).shots[0].shared,false)
+})
+
+test('failed index write cleans up new file',async t=>{
+  const state=mockBucket(t)
+  state.fail=true
+  await assert.rejects(saveShot('a',Buffer.from('a'),true))
+  assert.equal(state.files.size,0)
+})

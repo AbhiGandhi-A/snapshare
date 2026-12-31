@@ -57,3 +57,26 @@ button { font: inherit; color: inherit; }
 @keyframes marching { to { stroke-dashoffset: -20; } } @keyframes toastIn { from { transform: translateY(8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } } @keyframes modalIn { from { transform: translateY(6px) scale(.98); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
 @media (min-width:900px) { .tool-label,.action-word { display: inline; }.clear-text { display: inline; }.editor-bar { gap: 10px; }.tool-button { padding: 0 9px; } }
 @media (max-width:650px) { .hero-note { max-width: 390px; }.floating-pill { right: -4px; }.mock-page { min-height: 400px; }.mock-google { width: 90%; margin-left: 5%; }.mock-tabs { gap: 14px; }.mock-results { max-width: 100%; }.editor-bar { flex-wrap: wrap; gap: 6px; padding: 7px; }.tool-button { width: 31px; padding: 0; }.tool-label,.action-word,.clear-text { display: none; }.editor-divider { margin: 0 2px; }.status-hint { display: none !important; }.demo-status { justify-content: space-between; }.demo-bottomline { flex-direction: column; gap: 7px; }.note-mark { width: 153px; }.demo-status { font-size: 8px; } }
+
+.account {background:radial-gradient(ellipse at 20% 0%,#151e35,transparent 46%),#090a0d;font-size:14px}
+.account .surface {background:#11141bf5;border:1px solid #262e3d;border-radius:18px;box-shadow:0 18px 50px #0002}
+.account :is(button,.icon,.primary,select,input:not([type=checkbox],[type=file])) {border:1px solid #303747;border-radius:9px;padding:9px 11px;background:#191e29;transition:background .18s,border-color .18s}
+.account :is(button,.icon,.primary) {display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500}
+.account button:disabled {opacity:.55;cursor:wait}
+.account :is(button,.icon,.primary):hover {background:#28334c;border-color:#5772ac}
+.account :is(button,.icon,.primary) svg,.account label svg,.account .brand-mark svg {width:17px;height:17px;flex-shrink:0}
+.account button.plain {background:transparent;border-color:transparent;color:#a9c3ff;padding:6px}
+.account button.google {background:white;color:#202124;padding:12px}
+.account .primary {background:#638bff;color:#050c1e;font-weight:600;border-color:#80a2ff}
+.account .primary:hover {background:#86a5ff}
+.account button.danger {color:#ff9494}
+.account nav button {justify-content:flex-start;background:transparent;border-color:transparent;color:#acb4c6}
+.account button[aria-pressed=true] {background:#1b2947;border-color:#304879;color:#abc4ff}
+.account button.preview {display:block;width:100%;aspect-ratio:16/10;border:0;background:#07090d;padding:0;border-radius:0}
+.account input:not([type=checkbox],[type=file]) {display:block;background:#0a0d13;width:100%}
+.account form input:not([type=checkbox]) {margin-top:6px;padding-right:40px}
+.account input[type=checkbox] {accent-color:#638bff}
+.account select {max-width:100%;font-size:12px;height:40px}
+.account article select {max-width:145px}
+.account :focus-visible {outline:2px solid #92b4ff;outline-offset:2px}
+@media(max-width:460px){header .header-cta{padding:7px;gap:4px;font-size:11px}}

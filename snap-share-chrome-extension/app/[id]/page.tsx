@@ -7,6 +7,7 @@ export default async function ShortSharedImagePage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
+  if (/^[a-f0-9]{96}$/.test(id)) return <SharedImage imageUrl={'/api/photo?id='+id} />
   if (!/^[A-Za-z0-9_-]{8}$/.test(id)) notFound()
 
   const token = process.env.BLOB_READ_WRITE_TOKEN
