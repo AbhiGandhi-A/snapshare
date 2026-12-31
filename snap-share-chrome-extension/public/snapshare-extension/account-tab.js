@@ -30,8 +30,6 @@
       header strong { flex:1 }
       header button { box-shadow:none; border-radius:9px; }
       iframe { flex:1; width:100%; border:none; color-scheme:dark }
-      button.ss-minimized { position:fixed; right:18px; bottom:18px; border-radius:12px; background:#4264e8; padding:10px 13px; color:white; box-shadow:0 8px 28px #0007 }
-      button.ss-minimized:hover { filter:brightness(1.12) }
       .ss-resize { position:absolute; z-index:3; touch-action:none }
       .ss-resize.n,.ss-resize.s { left:14px; right:14px; height:8px; cursor:ns-resize }
       .ss-resize.e,.ss-resize.w { top:14px; bottom:14px; width:8px; cursor:ew-resize }
@@ -60,13 +58,6 @@
       <i class="ss-resize ne" data-resize="ne"></i><i class="ss-resize nw" data-resize="nw"></i>
       <i class="ss-resize se" data-resize="se"></i><i class="ss-resize sw" data-resize="sw"></i>
     </dialog>`;
-  const minimized=document.createElement('button');
-  minimized.className='ss-minimized';
-  minimized.hidden=true;
-  minimized.title='Restore SnapShare account';
-  minimized.setAttribute('aria-label','Restore SnapShare account');
-  minimized.innerHTML='<img alt="" width="22" height="22" src="'+chrome.runtime.getURL('icons/icon48.png')+'"><span>SnapShare</span>';
-  shadow.append(minimized);
   const button = shadow.querySelector('button');
   const menu = shadow.querySelector('nav');
   document.documentElement.append(host);
@@ -79,6 +70,8 @@
     button.setAttribute('aria-expanded','false');
   }
   const dialog = shadow.querySelector('dialog');
+  let minimized=false;
+  let savedPanelStyle='';
   const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
   dialog.addEventListener('pointerdown',event=>{
     const handle=event.target.closest?.('[data-resize]');
@@ -128,28 +121,47 @@
     void chrome.runtime.sendMessage({type:'SNAPSHARE_PANEL_END'}).catch(()=>{});
     dialog.querySelector('iframe')?.remove();
     dialog.close();
+    minimized=false;
+    if (savedPanelStyle) dialog.setAttribute('style',savedPanelStyle);
+    else dialog.removeAttribute('style');
+    minimize.setAttribute('aria-label','Minimize account');
+    minimize.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg>';
     button.focus();
   }
   back.onclick=()=>{ hidePanel(); openMenu(); };
   minimize.onclick=()=>{
-    dialog.close();
-    minimized.hidden=false;
+    if (!minimized) {
+      savedPanelStyle=dialog.getAttribute('style')||'';
+      dialog.close();
+      dialog.style.inset='auto';
+      dialog.style.margin='0';
+      dialog.style.left='auto';
+      dialog.style.top='auto';
+      dialog.style.right='18px';
+      dialog.style.bottom='18px';
+      dialog.style.width='280px';
+      dialog.style.height='240px';
+      dialog.show();
+      minimized=true;
+      minimize.setAttribute('aria-label','Restore account');
+      minimize.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 5h14v14H5z"/></svg>';
+    } else {
+      dialog.close();
+      if (savedPanelStyle) dialog.setAttribute('style',savedPanelStyle);
+      else dialog.removeAttribute('style');
+      dialog.showModal();
+      minimized=false;
+      minimize.setAttribute('aria-label','Minimize account');
+      minimize.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg>';
+    }
   };
   dismiss.onclick=hidePanel;
-  minimized.onclick=()=>{
-    minimized.hidden=true;
-    dialog.showModal();
-  };
   dialog.oncancel=e=>{ e.preventDefault(); hidePanel(); };
   dialog.onclick=e=>{
     if (e.target===dialog && e.clientX<dialog.getBoundingClientRect().left) hidePanel();
   };
   async function openPanel(path) {
     if (dialog.open) hidePanel();
-    if (!dialog.open && !minimized.hidden) {
-      minimized.hidden=true;
-      dialog.querySelector('iframe')?.remove();
-    }
     close();
     const request=generation;
     notice.hidden=false;
