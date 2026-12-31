@@ -3,6 +3,7 @@ import {incrementEventRate} from '@/lib/metrics'
 import {member,sameOrigin} from '@/lib/member'
 import {owner, library, photo, validId, resolveCode} from '@/lib/r2'
 import {visible} from '@/lib/library'
+import sharp from 'sharp'
 
 export function GET(req:Request) { return serve(req) }
 export function POST(req:Request) {
@@ -13,7 +14,8 @@ export function POST(req:Request) {
 async function serve(req: Request) {
   const key = new URL(req.url).searchParams.get('id') || ''
   const missing = () => new Response(null,{status:404})
-  const id=validId.test(key) ? key : await resolveCode(key)
+  const accountRequest=validId.test(key)
+  const id=accountRequest ? key : await resolveCode(key)
   if (!id) return missing()
   const user = id.slice(0,64)
   const index = await library(user)
@@ -22,9 +24,21 @@ async function serve(req: Request) {
   const lock = index.locks?.[id]
   if (!visible(shot) || shot.protected || lock) {
     const session = await member()
-    if (!session || owner(session.uid)!==user) {
+    if (!accountRequest || !session || owner(session.uid)!==user) {
       if (!visible(shot) || !lock) return missing()
-      const locked = () => new Response(null,{status:401,headers:{'Cache-Control':'no-store'}})
+      const locked = async () => {
+        if (req.method==='POST' || accountRequest) return new Response(null,{status:401,headers:{'Cache-Control':'no-store'}})
+        const result=await photo(id)
+        if (!result.ok) return missing()
+        const preview=await sharp(Buffer.from(await result.arrayBuffer()))
+          .resize({width:480,withoutEnlargement:true})
+          .blur(24)
+          .png()
+          .toBuffer()
+        return new Response(preview,{status:401,headers:{
+          'Content-Type':'image/png','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'
+        }})
+      }
       if (req.method!=='POST') return locked()
       try {
         await incrementEventRate('unlock-'+id,10,60)

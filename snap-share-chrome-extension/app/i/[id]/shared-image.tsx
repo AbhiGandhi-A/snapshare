@@ -13,7 +13,15 @@ export default function SharedImage({ imageUrl }: { imageUrl: string }) {
     const controller = new AbortController()
     let url = ''
     fetch(imageUrl,{signal:controller.signal}).then(async response=>{
-      if (response.status===401) return setLocked(true)
+      if (response.status===401) {
+        setLocked(true)
+        const blob=await response.blob()
+        if (blob.size && !controller.signal.aborted) {
+          url=URL.createObjectURL(blob)
+          setSrc(url)
+        }
+        return
+      }
       if (!response.ok) throw new Error()
       const blob = await response.blob()
       if (!controller.signal.aborted) {
@@ -73,7 +81,7 @@ export default function SharedImage({ imageUrl }: { imageUrl: string }) {
         {failed ? <p>This screenshot is private, expired or unavailable.</p> : src && <img onError={()=>setFailed(true)}
           src={src}
           alt="Shared screenshot"
-          className="h-auto max-h-[78vh] w-full rounded-xl border border-[#252a32] bg-[#101217] object-contain"
+          className={locked?'h-auto max-h-[78vh] w-full rounded-xl border border-[#252a32] bg-[#101217] object-contain opacity-70 blur-[14px] scale-[1.02]':'h-auto max-h-[78vh] w-full rounded-xl border border-[#252a32] bg-[#101217] object-contain'}
         />}
       </section>
     </main>
