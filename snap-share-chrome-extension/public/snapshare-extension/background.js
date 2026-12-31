@@ -246,6 +246,16 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'SNAPSHARE_FINISH_ONBOARDING' && sender.tab?.id) {
+    void chrome.tabs.remove(sender.tab.id);
+    sendResponse({});
+    return false;
+  }
+  if (message?.type === 'SNAPSHARE_FULL_CAPTURE' && sender.tab?.id) {
+    void fullCapture(sender.tab);
+    sendResponse({});
+    return false;
+  }
   if (message?.type === 'SNAPSHARE_RECENT') {
     recentShots().then(sendResponse,()=>sendResponse(null));
     return true;
@@ -306,7 +316,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener(({reason}) => {
   chrome.contextMenus.create({id:'full-page',title:'Capture full page',contexts:['action']});
   chrome.contextMenus.create({
     id: 'snapshare-account-tab',
@@ -318,6 +328,9 @@ chrome.runtime.onInstalled.addListener(() => {
     title: 'Sign in / My screenshots',
     contexts: ['action'],
   });
+  if (reason==='install') {
+    void chrome.tabs.create({url:chrome.runtime.getURL('onboarding.html')});
+  }
 });
 chrome.contextMenus.onClicked.addListener(({menuItemId}, tab) => {
   if (menuItemId==='full-page') void fullCapture(tab);

@@ -112,6 +112,7 @@
       text:'M4 7V4h16v3 M12 4v16 M8 20h8',
       blur:'M3 3h18v18H3z M9 3v18 M15 3v18 M3 9h18 M3 15h18',
       full:'M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6',
+      fullpage:'M5 3h14v18H5z M8 7h8 M8 11h8 M8 15h5',
       undo:'M9 4L3 10l6 6 M3 10h11a7 7 0 0 1 7 7v2',
       redo:'M15 4l6 6-6 6 M21 10H10a7 7 0 0 0-7 7v2',
       clear:'M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7',
@@ -164,6 +165,10 @@
       else { previousCrop = crop; crop = {x:0,y:0,w:innerWidth,h:innerHeight}; }
       full.setAttribute('aria-pressed',String(!!previousCrop));
       resizeViewport();
+    });
+    button('fullpage','Capture full page',()=>{
+      close();
+      chrome.runtime.sendMessage({type:'SNAPSHARE_FULL_CAPTURE'}).catch(()=>{});
     });
     divider();
     const palette = document.createElement('div');
