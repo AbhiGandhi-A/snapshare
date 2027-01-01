@@ -6,9 +6,10 @@
   const colors = ['#ff5d5d','#f5c84c','#57d69b','#638bff','#f5f7fa','#111318'];
   const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
   const point = (e) => ({ x:e.clientX, y:e.clientY });
+  const captureScale = () => Math.max(devicePixelRatio || 1, (imageEl?.naturalWidth || 0) / innerWidth, 3840 / Math.max(innerWidth, innerHeight));
   const updateCrop = () => {
     selection.style.left = crop.x+'px'; selection.style.top = crop.y+'px'; selection.style.width = crop.w+'px'; selection.style.height = crop.h+'px';
-    selection.querySelector('.ss-size').textContent = `${Math.round(crop.w * devicePixelRatio)} × ${Math.round(crop.h * devicePixelRatio)} px`;
+    selection.querySelector('.ss-size').textContent = `${Math.round(crop.w * captureScale())} × ${Math.round(crop.h * captureScale())} px`;
     if (shade) {
       const parts = shade.children, right = innerWidth - crop.x - crop.w, bottom = innerHeight - crop.y - crop.h;
       Object.assign(parts[0].style, { left:'0', top:'0', width:innerWidth+'px', height:Math.max(0,crop.y)+'px' });
@@ -22,7 +23,7 @@
     toolbar.style.top = clamp(pinned?.y ?? top,8,innerHeight-h-8)+'px';
     toolbar.style.left = clamp(pinned?.x ?? (crop.x+(crop.w-w)/2),8,innerWidth-w-8)+'px';
   };
-  const resizeCanvas = () => { const dpr=devicePixelRatio||1; canvas.width=Math.round(innerWidth*dpr); canvas.height=Math.round(innerHeight*dpr); canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0); render(); };
+  const resizeCanvas = () => { const dpr=captureScale(); canvas.width=Math.round(innerWidth*dpr); canvas.height=Math.round(innerHeight*dpr); canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0); render(); };
   function render(){ if(!ctx)return; ctx.clearRect(0,0,innerWidth,innerHeight); [...marks,...(active?[active]:[])].forEach(m=>{if(!m.points.length)return;const p=m.points, a=p[0],b=p[p.length-1];ctx.lineWidth=m.size;ctx.strokeStyle=m.color;ctx.fillStyle=m.color;ctx.lineCap='round';ctx.lineJoin='round';if(m.tool==='rect'||m.tool==='highlight'||m.tool==='blur'){const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.abs(b.x-a.x),h=Math.abs(b.y-a.y);if(m.tool==='rect')ctx.strokeRect(x,y,w,h);if(m.tool==='highlight'){ctx.globalAlpha=.28;ctx.fillRect(x,y,w,h);ctx.globalAlpha=1}if(m.tool==='blur'){const ratioX=imageEl.naturalWidth/innerWidth,ratioY=imageEl.naturalHeight/innerHeight,scale=12,temp=document.createElement('canvas');temp.width=Math.max(1,Math.ceil(w/scale));temp.height=Math.max(1,Math.ceil(h/scale));const pixel=temp.getContext('2d');pixel.imageSmoothingEnabled=true;pixel.drawImage(imageEl,Math.round(x*ratioX),Math.round(y*ratioY),Math.max(1,Math.round(w*ratioX)),Math.max(1,Math.round(h*ratioY)),0,0,temp.width,temp.height);ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(temp,0,0,temp.width,temp.height,x,y,w,h);ctx.restore();ctx.strokeStyle='#ffffff55';ctx.strokeRect(x,y,w,h)}}else if(m.tool==='arrow'&&p.length>1){const angle=Math.atan2(b.y-a.y,b.x-a.x),head=12;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-head*Math.cos(angle-.5),b.y-head*Math.sin(angle-.5));ctx.lineTo(b.x-head*Math.cos(angle+.5),b.y-head*Math.sin(angle+.5));ctx.closePath();ctx.fill()}else if(m.tool==='pen'){ctx.beginPath();ctx.moveTo(a.x,a.y);p.slice(1).forEach(q=>ctx.lineTo(q.x,q.y));ctx.stroke()}else if(m.tool==='text'){ctx.font=`600 ${Math.max(16,m.size*5)}px system-ui`;ctx.shadowColor='#000';ctx.shadowBlur=4;ctx.fillText(m.text,a.x,a.y);ctx.shadowBlur=0}}); }
   const notify = (text) => { let el=root.querySelector('.ss-toast'); if(!el){el=document.createElement('div');el.className='ss-toast';el.setAttribute('role','status');root.append(el)}el.textContent=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.remove(),4200); };
   let priorFocus;
@@ -48,7 +49,7 @@
     if (standalone) window.close();
   };
   const output = () => {
-    const dpr=devicePixelRatio||1,w=Math.round(crop.w*dpr),h=Math.round(crop.h*dpr),out=document.createElement('canvas');
+    const dpr=captureScale(),w=Math.round(crop.w*dpr),h=Math.round(crop.h*dpr),out=document.createElement('canvas');
     out.width=w;out.height=h;
     const c=out.getContext('2d');
     const sx=imageEl.naturalWidth/innerWidth, sy=imageEl.naturalHeight/innerHeight;
@@ -241,7 +242,7 @@
     host.style.outline='none';
     host.focus({preventScroll:true});
     window.addEventListener('keydown',escapeCrop,true);
-    imageEl.onload=()=>resizeCanvas();root.addEventListener('pointerdown',down);root.addEventListener('pointermove',move);root.addEventListener('pointerup',up);window.addEventListener('resize',resizeViewport);updateCrop();}
+    imageEl.onload=()=>{resizeCanvas();updateCrop();};root.addEventListener('pointerdown',down);root.addEventListener('pointermove',move);root.addEventListener('pointerup',up);window.addEventListener('resize',resizeViewport);updateCrop();}
   function down(e){if(e.target.closest('button,input')||e.target.closest('.ss-toolbar,.ss-modal-bg'))return;const p=point(e),handle=e.target.dataset.handle,inside=p.x>=crop.x&&p.x<=crop.x+crop.w&&p.y>=crop.y&&p.y<=crop.y+crop.h;if(handle)drag={mode:'resize',p,base:{...crop},handle};else if(tool==='select'&&inside)drag={mode:'move',p,base:{...crop}};else if(tool==='select')drag={mode:'select',p,base:{...crop}};else if(tool==='text'){const input=document.createElement('input');input.className='ss-text-input';input.style.left=p.x+'px';input.style.top=p.y+'px';input.placeholder='Type a label…';root.append(input);input.focus();input.onkeydown=ev=>{if(ev.key==='Enter'&&input.value.trim()){commit({tool:'text',text:input.value.trim(),points:[p],color,size:stroke});render();input.remove()}if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();input.remove()}};return}else{drag={mode:'draw',p};active={tool,points:[p],color,size:stroke}}if(drag?.mode==='select')selection.classList.add('ss-selecting');e.preventDefault();}
   function move(e){
     if(!drag)return;
